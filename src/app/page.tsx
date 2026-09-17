@@ -89,7 +89,7 @@ function Metric({
   label: string;
 }) {
   return (
-    <div className="border-t-2 border-[#003B73] pt-5">
+    <div data-reveal className="border-t-2 border-[#003B73] pt-5">
       <div className="text-[clamp(3rem,7vw,7rem)] font-black leading-[0.8] tracking-[-0.08em] text-[#003B73]">
         {value}
       </div>
@@ -111,7 +111,7 @@ function NumberCard({
   children: ReactNode;
 }) {
   return (
-    <div className="group border-b border-white/20 p-7 transition hover:bg-[#0057A8] md:border-b-0 md:border-r md:p-10 md:last:border-r-0">
+    <div data-reveal className="group border-b border-white/20 p-7 transition hover:bg-[#0057A8] md:border-b-0 md:border-r md:p-10 md:last:border-r-0">
       <div className="flex items-center justify-between">
         <span className="text-sm font-black text-[#F5E900]">{number}</span>
 
@@ -138,7 +138,7 @@ function TerminalBox({
   value: string;
 }) {
   return (
-    <div className="border border-[#003B73]/15 bg-white p-5">
+    <div data-reveal className="border border-[#003B73]/15 bg-white p-5 transition-transform duration-300 hover:-translate-y-1">
       <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/45">
         {label}
       </div>
@@ -156,6 +156,8 @@ export default function Home() {
   const [requested, setRequested] = useState(3_800_000_000);
 
   const [showTopButton, setShowTopButton] = useState(false);
+  const [activeSection, setActiveSection] = useState("ipo");
+  const [animatedNumber, setAnimatedNumber] = useState(0);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -177,13 +179,55 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 40);
-    };
-
-    window.addEventListener("scroll", onScroll);
-
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const revealItems = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (!("IntersectionObserver" in window)) {
+      revealItems.forEach((item) => item.classList.add("is-visible"));
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    revealItems.forEach((item) => observer.observe(item));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sections = ["ipo", "how", "allocation", "treasury", "transparency", "waitlist"]
+      .map((id) => document.getElementById(id)).filter(Boolean) as HTMLElement[];
+    if (!("IntersectionObserver" in window)) return;
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) setActiveSection(entry.target.id);
+      });
+    }, { rootMargin: "-35% 0px -55% 0px", threshold: 0 });
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const target = 4.1;
+    const start = performance.now();
+    const duration = 900;
+    let frame = 0;
+    const animate = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setAnimatedNumber(Number((target * eased).toFixed(1)));
+      if (progress < 1) frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const available = 2_000_000_000;
@@ -208,7 +252,7 @@ export default function Home() {
             : "border-b border-[#003B73]/10 bg-white"
         }`}
         >
-        <div className="mx-auto flex h-[88px] max-w-[1500px] items-center justify-between px-5 md:px-8">
+        <div className={`mx-auto flex max-w-[1500px] items-center justify-between px-5 transition-[height] duration-300 md:px-8 ${scrolled ? "h-[72px]" : "h-[88px]"}`}>
 
             {/* BRAND */}
 
@@ -227,37 +271,42 @@ export default function Home() {
             <nav className="hidden items-center gap-7 lg:flex">
             <a
                 href="#ipo"
-                className="text-[9px] font-black tracking-[0.16em] text-[#003B73]/55 transition hover:text-[#003B73]"
+                className={`relative text-[9px] font-black tracking-[0.16em] transition hover:text-[#003B73] ${activeSection === "ipo" ? "text-[#003B73]" : "text-[#003B73]/55"}`}
             >
                 THE IPO
+                <span className={`absolute -bottom-2 left-0 h-[2px] bg-[#F5E900] transition-all duration-300 ${activeSection === "ipo" ? "w-full" : "w-0"}`} />
             </a>
 
             <a
                 href="#how"
-                className="text-[9px] font-black tracking-[0.16em] text-[#003B73]/55 transition hover:text-[#003B73]"
+                className={`relative text-[9px] font-black tracking-[0.16em] transition hover:text-[#003B73] ${activeSection === "how" ? "text-[#003B73]" : "text-[#003B73]/55"}`}
             >
                 HOW IT WORKS
+                <span className={`absolute -bottom-2 left-0 h-[2px] bg-[#F5E900] transition-all duration-300 ${activeSection === "how" ? "w-full" : "w-0"}`} />
             </a>
 
             <a
                 href="#allocation"
-                className="text-[9px] font-black tracking-[0.16em] text-[#003B73]/55 transition hover:text-[#003B73]"
+                className={`relative text-[9px] font-black tracking-[0.16em] transition hover:text-[#003B73] ${activeSection === "allocation" ? "text-[#003B73]" : "text-[#003B73]/55"}`}
             >
                 ALLOCATION
+                <span className={`absolute -bottom-2 left-0 h-[2px] bg-[#F5E900] transition-all duration-300 ${activeSection === "allocation" ? "w-full" : "w-0"}`} />
             </a>
 
             <a
                 href="#treasury"
-                className="text-[9px] font-black tracking-[0.16em] text-[#003B73]/55 transition hover:text-[#003B73]"
+                className={`relative text-[9px] font-black tracking-[0.16em] transition hover:text-[#003B73] ${activeSection === "treasury" ? "text-[#003B73]" : "text-[#003B73]/55"}`}
             >
                 TREASURY
+                <span className={`absolute -bottom-2 left-0 h-[2px] bg-[#F5E900] transition-all duration-300 ${activeSection === "treasury" ? "w-full" : "w-0"}`} />
             </a>
 
             <a
                 href="#transparency"
-                className="text-[9px] font-black tracking-[0.16em] text-[#003B73]/55 transition hover:text-[#003B73]"
+                className={`relative text-[9px] font-black tracking-[0.16em] transition hover:text-[#003B73] ${activeSection === "transparency" ? "text-[#003B73]" : "text-[#003B73]/55"}`}
             >
                 TRANSPARENCY
+                <span className={`absolute -bottom-2 left-0 h-[2px] bg-[#F5E900] transition-all duration-300 ${activeSection === "transparency" ? "w-full" : "w-0"}`} />
             </a>
             </nav>
 
@@ -305,7 +354,7 @@ export default function Home() {
         {/* MOBILE MENU */}
 
         {menuOpen && (
-            <div className="border-t border-[#003B73]/10 bg-white px-5 py-8 lg:hidden">
+            <div className="animate-[menuIn_220ms_cubic-bezier(0.22,1,0.36,1)] border-t border-[#003B73]/10 bg-white px-5 py-8 lg:hidden">
             <nav className="flex flex-col">
 
                 {[
@@ -390,7 +439,7 @@ export default function Home() {
                 <span className="text-[#F5E900]">PUBLIC.</span>
               </h1>
 
-              <h2 className="mt-6 text-[clamp(2.5rem,4.5vw,5rem)] font-black uppercase leading-[0.8] tracking-[-0.08em] text-white">
+              <h2 data-reveal className="mt-6 text-[clamp(2.5rem,4.5vw,5rem)] font-black uppercase leading-[0.8] tracking-[-0.08em] text-white">
                 WE&apos;RE
                 <br />
                 <span className="text-[#F5E900]">GOING MEME.</span>
@@ -504,7 +553,7 @@ export default function Home() {
                 <span className="text-[#F5E900]">PUBLIC.</span>
               </h1>
 
-              <h2 className="mt-5 text-[clamp(2.3rem,10vw,4rem)] font-black uppercase leading-[0.78] tracking-[-0.08em] text-white">
+              <h2 data-reveal className="mt-5 text-[clamp(2.3rem,10vw,4rem)] font-black uppercase leading-[0.78] tracking-[-0.08em] text-white">
                 WE&apos;RE
                 <br />
                 <span className="text-[#F5E900]">GOING MEME.</span>
@@ -607,7 +656,7 @@ export default function Home() {
         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
             {/* HEADLINE */}
             <div>
-            <h2 className="max-w-3xl text-5xl font-black leading-[0.82] tracking-[-0.08em] text-[#003B73] md:text-7xl lg:text-8xl">
+            <h2 data-reveal className="max-w-3xl text-5xl font-black leading-[0.82] tracking-[-0.08em] text-[#003B73] md:text-7xl lg:text-8xl">
                 NIGERIANS
                 <br />
                 PROMOTED
@@ -632,9 +681,10 @@ export default function Home() {
             <div className="relative h-[620px] sm:h-[700px] lg:h-[620px]">
 
             {/* BIG TWEET */}
-            <div className="absolute left-[8%] top-0 z-10 w-[72%] rotate-[-2deg] transition duration-300 hover:z-30 hover:rotate-0">
+            <div data-reveal className="absolute left-[8%] top-0 z-10 w-[72%] rotate-[-2deg] transition duration-300 hover:z-30 hover:rotate-0">
                 <Image
                 src="/tweet-call.png"
+                  loading="lazy"
                 alt="Tweet about calling Dangote about the refinery"
                 width={900}
                 height={900}
@@ -643,9 +693,10 @@ export default function Home() {
             </div>
 
             {/* BUSINESS PARTNER */}
-            <div className="absolute right-0 top-[18%] z-20 w-[48%] rotate-[4deg] transition duration-300 hover:z-30 hover:rotate-0">
+            <div data-reveal className="absolute right-0 top-[18%] z-20 w-[48%] rotate-[4deg] transition duration-300 hover:z-30 hover:rotate-0">
                 <Image
                 src="/tweet-business-partner.png"
+                  loading="lazy"
                 alt="Tweet about being Dangote business partners"
                 width={700}
                 height={700}
@@ -654,9 +705,10 @@ export default function Home() {
             </div>
 
             {/* SALT */}
-            <div className="absolute bottom-[5%] left-0 z-20 w-[48%] rotate-[-4deg] transition duration-300 hover:z-30 hover:rotate-0">
+            <div data-reveal className="absolute bottom-[5%] left-0 z-20 w-[48%] rotate-[-4deg] transition duration-300 hover:z-30 hover:rotate-0">
                 <Image
                 src="/tweet-salt.png"
+                  loading="lazy"
                 alt="Tweet about buying Dangote salt"
                 width={700}
                 height={700}
@@ -665,9 +717,10 @@ export default function Home() {
             </div>
 
             {/* WRONG GENERATION */}
-            <div className="absolute bottom-0 right-[8%] z-10 w-[58%] rotate-[2deg] transition duration-300 hover:z-30 hover:rotate-0">
+            <div data-reveal className="absolute bottom-0 right-[8%] z-10 w-[58%] rotate-[2deg] transition duration-300 hover:z-30 hover:rotate-0">
                 <Image
                 src="/tweet-wrong-generation.png"
+                  loading="lazy"
                 alt="Tweet about Dangote selling shares to the wrong generation"
                 width={900}
                 height={900}
@@ -711,7 +764,7 @@ export default function Home() {
 
             <div className="grid gap-14 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
-                <h2 className="text-5xl font-black leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl">
+                <h2 data-reveal className="text-5xl font-black leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl">
                 THREE
                 <br />
                 STEPS.
@@ -793,8 +846,8 @@ export default function Home() {
         <div className="mx-auto max-w-[1500px] px-5 py-24 md:px-8 lg:py-32">
           <div className="flex flex-col justify-between gap-10 md:flex-row md:items-end">
             <div>
-              <div className="text-[clamp(8rem,22vw,20rem)] font-black leading-[0.65] tracking-[-0.12em] text-[#003B73]">
-                4.1
+              <div data-reveal className="text-[clamp(8rem,22vw,20rem)] font-black leading-[0.65] tracking-[-0.12em] text-[#003B73]">
+                {animatedNumber.toFixed(1)}
               </div>
 
               <div className="mt-6 text-sm font-black tracking-[0.25em] text-[#0057A8]">
@@ -848,7 +901,7 @@ export default function Home() {
 
           <div className="grid gap-14 lg:grid-cols-[0.65fr_1.35fr]">
             <div>
-              <h2 className="text-5xl font-black leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl">
+              <h2 data-reveal className="text-5xl font-black leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl">
                 TOO MANY
                 <br />
                 PEOPLE
@@ -985,7 +1038,7 @@ export default function Home() {
 
           <div className="grid gap-14 lg:grid-cols-[0.7fr_1.3fr]">
             <div>
-              <h2 className="text-6xl font-black leading-[0.78] tracking-[-0.09em] text-[#003B73] md:text-8xl">
+              <h2 data-reveal className="text-6xl font-black leading-[0.78] tracking-[-0.09em] text-[#003B73] md:text-8xl">
                 OKAY.
                 <br />
                 BUT
@@ -1009,7 +1062,7 @@ export default function Home() {
                 {treasury.map(([percentage, title], index) => (
                   <div
                     key={title}
-                    className={`grid grid-cols-[90px_1fr] gap-5 p-6 md:grid-cols-[150px_1fr] md:p-9 ${
+                    data-reveal className={`group grid grid-cols-[90px_1fr] gap-5 p-6 transition-transform duration-300 hover:-translate-y-1 md:grid-cols-[150px_1fr] md:p-9 ${
                       index !== treasury.length - 1
                         ? "border-b border-[#003B73]/15"
                         : ""
@@ -1026,7 +1079,7 @@ export default function Home() {
 
                       <div className="mt-5 h-2 bg-[#003B73]/10">
                         <div
-                          className="h-full bg-[#F5E900]"
+                          data-bar className="h-full origin-left scale-x-0 bg-[#F5E900] transition-transform duration-1000 ease-out"
                           style={{
                             width: `${Number.parseInt(percentage) * 2.5}%`,
                           }}
@@ -1058,7 +1111,7 @@ export default function Home() {
           <Label>06 / TRANSPARENCY</Label>
 
           <div className="grid gap-12 md:grid-cols-2 md:items-end">
-            <h2 className="text-6xl font-black leading-[0.75] tracking-[-0.09em] text-[#003B73] md:text-8xl">
+            <h2 data-reveal className="text-6xl font-black leading-[0.75] tracking-[-0.09em] text-[#003B73] md:text-8xl">
               SHOW
               <br />
               US THE
@@ -1132,7 +1185,7 @@ export default function Home() {
 
           <div className="grid gap-14 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
             <div>
-              <h2 className="text-6xl font-black leading-[0.75] tracking-[-0.09em] md:text-8xl">
+              <h2 data-reveal className="text-6xl font-black leading-[0.75] tracking-[-0.09em] md:text-8xl">
                 YOU&apos;RE
                 <br />
                 <span className="text-[#F5E900]">EARLY.</span>
@@ -1203,7 +1256,7 @@ export default function Home() {
                 CONCEPT / WAITLIST
               </div>
 
-              <h2 className="mt-7 text-6xl font-black leading-[0.72] tracking-[-0.09em] text-[#003B73] md:text-8xl">
+              <h2 data-reveal className="mt-7 text-6xl font-black leading-[0.72] tracking-[-0.09em] text-[#003B73] md:text-8xl">
                 THE IPO
                 <br />
                 ISN&apos;T
@@ -1252,7 +1305,7 @@ export default function Home() {
             <div>
               <Label>LEGAL</Label>
 
-              <h2 className="text-3xl font-black leading-none tracking-[-0.05em] text-[#003B73]">
+              <h2 data-reveal className="text-3xl font-black leading-none tracking-[-0.05em] text-[#003B73]">
                 READ THE
                 <br />
                 FINE PRINT.
@@ -1289,6 +1342,7 @@ export default function Home() {
              <Image
                 src="/dngt_logo.png"
                 alt="DNGT"
+                loading="lazy"
                 width={150}
                 height={150}
                 className="h-auto w-[120px] object-contain"
@@ -1340,6 +1394,51 @@ export default function Home() {
           scroll-behavior: smooth;
         }
 
+        [id] {
+          scroll-margin-top: 104px;
+        }
+
+        [data-reveal] {
+          opacity: 0;
+          transform: translate3d(0, 24px, 0);
+          transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1), transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+          will-change: opacity, transform;
+        }
+
+        [data-reveal].is-visible {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+
+        [data-reveal]:nth-child(2) { transition-delay: 80ms; }
+        [data-reveal]:nth-child(3) { transition-delay: 160ms; }
+        [data-reveal]:nth-child(4) { transition-delay: 240ms; }
+
+        [data-reveal].is-visible [data-bar] {
+          transform: scaleX(1);
+        }
+
+        @keyframes fadeInUp {
+          from { opacity: 0; transform: translateY(10px) scale(0.96); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        @keyframes menuIn {
+          from { opacity: 0; transform: translateY(-8px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+          *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+          }
+          [data-reveal] { opacity: 1; transform: none; }
+        }
+
         ::selection {
           background: #f5e900;
           color: #003b73;
@@ -1350,7 +1449,7 @@ export default function Home() {
   <button
     onClick={scrollToTop}
     aria-label="Back to top"
-    className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center border border-[#003B73]/20 bg-[#F5E900] text-[#003B73] shadow-lg transition-all duration-300 hover:-translate-y-1 hover:bg-white"
+    className="fixed bottom-6 right-6 z-50 flex h-12 w-12 animate-[fadeInUp_300ms_ease-out] items-center justify-center border border-[#003B73]/20 bg-[#F5E900] text-[#003B73] shadow-lg transition-all duration-300 hover:-translate-y-1 hover:bg-white"
   >
     <ArrowUp size={18} strokeWidth={3} />
   </button>
