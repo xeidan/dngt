@@ -470,13 +470,15 @@ export default function Home() {
             className="flex shrink-0 items-center"
           >
             <Image
-            src="/dngt-header-logo.png"
-            alt="DNGT"
-            width={150}
-            height={150}
-            className={`h-auto object-contain transition-all duration-300 ${
-                scrolled ? "w-[85px]" : "w-[120px]"
-            }`}
+              src="/dngt-header-logo.png"
+              alt="DNGT"
+              width={150}
+              height={150}
+              className={`h-auto object-contain transition-all duration-300 ${
+                scrolled
+                  ? "w-[85px]"
+                  : "w-[120px]"
+              }`}
             />
           </a>
 
@@ -486,26 +488,10 @@ export default function Home() {
 
             {[
               ["THE IPO", "#ipo", "ipo"],
-              [
-                "HOW IT WORKS",
-                "#how",
-                "how",
-              ],
-              [
-                "ALLOCATION",
-                "#allocation",
-                "allocation",
-              ],
-              [
-                "TREASURY",
-                "#treasury",
-                "treasury",
-              ],
-              [
-                "TRANSPARENCY",
-                "#transparency",
-                "transparency",
-              ],
+              ["HOW IT WORKS", "#how", "how"],
+              ["ALLOCATION", "#allocation", "allocation"],
+              ["TREASURY", "#treasury", "treasury"],
+              ["TRANSPARENCY", "#transparency", "transparency"],
             ].map(
               ([label, href, id]) => (
                 <a
@@ -536,20 +522,19 @@ export default function Home() {
 
           <div className="flex items-center gap-3">
 
-            {/* EARLY ACCESS STATUS */}
+            {/* LOGIN */}
 
-            <div className="hidden items-center gap-2 border border-[#003B73]/10 px-3 py-2 xl:flex">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#F5E900]" />
-
-              <span className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/60">
-                EARLY ACCESS
-              </span>
-            </div>
+            <a
+              href="/login"
+              className="hidden border border-[#003B73]/15 bg-white px-5 py-3 text-[9px] font-black tracking-[0.14em] text-[#003B73] transition hover:border-[#003B73] hover:bg-[#003B73] hover:text-white sm:flex"
+            >
+              LOGIN
+            </a>
 
             {/* PRIMARY CTA */}
 
             <a
-              href="#early-access"
+              href="/application"
               className="group flex items-center gap-3 bg-[#003B73] px-5 py-3 text-[9px] font-black tracking-[0.14em] text-white transition hover:bg-[#0057A8]"
             >
               APPLY FOR ACCESS
@@ -570,6 +555,7 @@ export default function Home() {
               }
               className="flex h-10 w-10 items-center justify-center border border-[#003B73]/15 text-[#003B73] lg:hidden"
               aria-label="Toggle navigation"
+              aria-expanded={menuOpen}
             >
               {menuOpen ? (
                 <X size={18} />
@@ -579,6 +565,7 @@ export default function Home() {
             </button>
 
           </div>
+
         </div>
 
         {/* MOBILE MENU */}
@@ -590,22 +577,10 @@ export default function Home() {
 
               {[
                 ["THE IPO", "#ipo"],
-                [
-                  "HOW IT WORKS",
-                  "#how",
-                ],
-                [
-                  "ALLOCATION",
-                  "#allocation",
-                ],
-                [
-                  "TREASURY",
-                  "#treasury",
-                ],
-                [
-                  "TRANSPARENCY",
-                  "#transparency",
-                ],
+                ["HOW IT WORKS", "#how"],
+                ["ALLOCATION", "#allocation"],
+                ["TREASURY", "#treasury"],
+                ["TRANSPARENCY", "#transparency"],
               ].map(
                 ([label, href], index) => (
                   <a
@@ -625,21 +600,39 @@ export default function Home() {
                 )
               )}
 
+              {/* LOGIN */}
+
               <a
-                href="#early-access"
+                href="/login"
                 onClick={() =>
                   setMenuOpen(false)
                 }
-                className="mt-6 flex items-center justify-between bg-[#F5E900] px-5 py-5 text-sm font-black text-[#003B73]"
+                className="mt-6 flex items-center justify-between border border-[#003B73] px-5 py-5 text-sm font-black text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
               >
-                APPLY FOR EARLY ACCESS
+                LOGIN
+
+                <ArrowRight size={17} />
+              </a>
+
+              {/* APPLY */}
+
+              <a
+                href="/application"
+                onClick={() =>
+                  setMenuOpen(false)
+                }
+                className="mt-3 flex items-center justify-between bg-[#F5E900] px-5 py-5 text-sm font-black text-[#003B73] transition hover:bg-[#fff500]"
+              >
+                APPLY FOR ACCESS
 
                 <ArrowRight size={17} />
               </a>
 
             </nav>
+
           </div>
         )}
+
       </header>
 
       {/* ============================================================
