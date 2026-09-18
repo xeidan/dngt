@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Image from "next/image";
+import CookieConsent from "@/components/cookie-consent";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -3076,6 +3077,18 @@ export default function Home() {
                   EARLY ACCESS
                 </a>
 
+                <button
+                  type="button"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new Event("open-cookie-preferences")
+                    )
+                  }
+                  className="text-[7px] font-black tracking-[0.16em] text-white/30 transition hover:text-white"
+                >
+                  COOKIE PREFERENCES
+                </button>
+
               </div>
 
             </div>
@@ -3099,6 +3112,8 @@ export default function Home() {
           <ArrowUp size={18} />
         </button>
       )}
+
+      <CookieConsent />
 
     </main>
   );
