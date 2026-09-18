@@ -469,12 +469,13 @@ export default function Home() {
             className="flex shrink-0 items-center"
           >
             <Image
-              src="/dngt_logo.png"
-              alt="DNGT"
-              width={150}
-              height={150}
-              priority
-              className="h-auto w-[120px] object-contain"
+            src="/dngt-header-logo.png"
+            alt="DNGT"
+            width={150}
+            height={150}
+            className={`h-auto object-contain transition-all duration-300 ${
+                scrolled ? "w-[85px]" : "w-[120px]"
+            }`}
             />
           </a>
 
@@ -2999,7 +3000,7 @@ export default function Home() {
               <div>
 
                 <Image
-                  src="/dngt_logo.png"
+                  src="/dngt-footer-logo.png"
                   alt="DNGT"
                   width={150}
                   height={150}
