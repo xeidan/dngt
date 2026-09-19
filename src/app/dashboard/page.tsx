@@ -2,64 +2,106 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
 import {
-  ArrowDownRight,
   ArrowRight,
   ArrowUpRight,
   Bell,
+  Check,
   ChevronDown,
   Copy,
   ExternalLink,
   FileText,
   LayoutDashboard,
+  LockKeyhole,
   LogOut,
   Menu,
+  Package,
   ShieldCheck,
+  Sparkles,
   Wallet,
   X,
 } from "lucide-react";
-import { useState } from "react";
 
-const application = {
-  id: "DNGT-48219371",
-  amount: 2_000_000,
-  requestedTokens: 380_952,
-  status: "PENDING ALLOCATION",
+/* ================================================================
+   ACCOUNT DATA
+================================================================ */
+
+const account = {
+  name: "Daniel",
+  email: "daniel@example.com",
 };
 
-const stats = [
-  {
-    label: "PROPOSED PRICE",
-    value: "₦5.25",
-    suffix: "/ $DNGT",
-  },
-  {
-    label: "IPO ALLOCATION",
-    value: "2B",
-    suffix: "$DNGT",
-  },
-  {
-    label: "MAX / WALLET",
-    value: "₦10M",
-    suffix: "",
-  },
-];
+const purchase = {
+  id: "DNGT-48219371",
+  amount: 2_000_000,
+  tokens: 380_952,
+  price: 5.25,
+  status: "TOKENS ISSUED",
+};
+
+const wallet = {
+  address: "0x1111111111111111111111111111111111111111",
+  network: "BASE",
+};
+
+
+/* ================================================================
+   HELPERS
+================================================================ */
+
+const formatNaira = (value: number) =>
+  `₦${value.toLocaleString("en-NG")}`;
+
+const formatNumber = (value: number) =>
+  value.toLocaleString("en-NG");
+
+const shortenAddress = (address: string) =>
+  `${address.slice(0, 6)}...${address.slice(-4)}`;
+
+
+/* ================================================================
+   PAGE
+================================================================ */
 
 export default function DashboardPage() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const formatNaira = (value: number) =>
-    `₦${value.toLocaleString("en-NG")}`;
+  async function copyWallet() {
+    try {
+      await navigator.clipboard.writeText(wallet.address);
+
+      setCopied(true);
+
+      setTimeout(() => {
+        setCopied(false);
+      }, 1600);
+    } catch {
+      setCopied(false);
+    }
+  }
 
   return (
     <main className="min-h-screen bg-[#F4F4F0] text-[#071A2F]">
+
+
       {/* ============================================================
-          NAVBAR
+          NAVIGATION
       ============================================================ */}
+
       <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
+
         <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between px-5 md:px-8">
-          <Link href="/" className="flex shrink-0 items-center">
+
+
+          {/* BRAND */}
+
+          <Link
+            href="/"
+            className="flex shrink-0 items-center"
+          >
             <Image
               src="/dngt-header-logo.png"
               alt="DNGT"
@@ -70,47 +112,87 @@ export default function DashboardPage() {
             />
           </Link>
 
-          <div className="hidden items-center gap-8 md:flex">
-            <div className="text-right">
-              <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/35">
-                ACCOUNT
-              </div>
 
-              <div className="mt-1 text-[9px] font-black tracking-[0.12em] text-[#003B73]">
-                DNGT INVESTOR PORTAL
-              </div>
-            </div>
+          {/* DESKTOP NAV */}
+
+          <nav className="hidden items-center gap-7 lg:flex">
+
+            <DashboardNavLink
+              href="/dashboard"
+              label="OVERVIEW"
+              active
+            />
+
+            <DashboardNavLink
+              href="/application"
+              label="BUY $DNGT"
+            />
+
+            <DashboardNavLink
+              href="/tokenomics"
+              label="TOKENOMICS"
+            />
+
+            <DashboardNavLink
+              href="/dashboard/airdrop"
+              label="AIRDROP"
+            />
+
+          </nav>
+
+
+          {/* DESKTOP ACCOUNT */}
+
+          <div className="hidden items-center gap-4 md:flex">
+
+            <button
+              type="button"
+              className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73] transition hover:bg-[#F4F4F0]"
+              aria-label="Notifications"
+            >
+              <Bell size={16} />
+            </button>
+
 
             <div className="relative">
+
               <button
                 type="button"
                 onClick={() =>
                   setProfileOpen((value) => !value)
                 }
-                className="flex items-center gap-3 border border-[#003B73]/10 bg-white px-4 py-3"
+                className="flex items-center gap-3 border border-[#003B73]/10 bg-white px-3 py-2.5"
               >
-                <span className="flex h-7 w-7 items-center justify-center bg-[#003B73] text-[8px] font-black text-white">
+
+                <span className="flex h-8 w-8 items-center justify-center bg-[#003B73] text-[8px] font-black text-white">
                   DK
                 </span>
 
                 <span className="text-left">
+
                   <span className="block text-[8px] font-black tracking-[0.12em] text-[#003B73]">
-                    DANIEL
+                    {account.name.toUpperCase()}
                   </span>
 
                   <span className="block text-[7px] text-[#003B73]/40">
                     ACCOUNT
                   </span>
+
                 </span>
 
                 <ChevronDown
                   size={13}
-                  className="text-[#003B73]/50"
+                  className={`text-[#003B73]/40 transition-transform ${
+                    profileOpen ? "rotate-180" : ""
+                  }`}
                 />
+
               </button>
+
 
               {profileOpen && (
                 <div className="absolute right-0 top-[calc(100%+8px)] w-48 border border-[#003B73]/10 bg-white p-2 shadow-xl">
+
                   <Link
                     href="/"
                     className="flex items-center gap-3 px-3 py-3 text-[8px] font-black tracking-[0.12em] text-[#003B73] hover:bg-[#F4F4F0]"
@@ -126,12 +208,19 @@ export default function DashboardPage() {
                     <LogOut size={13} />
                     LOG OUT
                   </button>
+
                 </div>
               )}
+
             </div>
+
           </div>
 
+
+          {/* MOBILE CONTROLS */}
+
           <div className="flex items-center gap-2 md:hidden">
+
             <button
               type="button"
               className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73]"
@@ -147,6 +236,7 @@ export default function DashboardPage() {
               }
               className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73]"
               aria-label="Toggle menu"
+              aria-expanded={mobileMenu}
             >
               {mobileMenu ? (
                 <X size={17} />
@@ -154,463 +244,493 @@ export default function DashboardPage() {
                 <Menu size={17} />
               )}
             </button>
+
           </div>
+
         </div>
+
+
+        {/* ============================================================
+            MOBILE MENU
+        ============================================================ */}
 
         {mobileMenu && (
           <div className="border-t border-[#003B73]/10 bg-white px-5 py-5 md:hidden">
-            <div className="space-y-1">
-              <Link
+
+            <nav className="space-y-1">
+
+              <MobileNavLink
                 href="/dashboard"
-                className="flex items-center gap-3 bg-[#003B73] px-4 py-4 text-[9px] font-black tracking-[0.14em] text-white"
-              >
-                <LayoutDashboard size={14} />
-                DASHBOARD
-              </Link>
+                icon={<LayoutDashboard size={15} />}
+                label="OVERVIEW"
+                active
+              />
 
-              <Link
+              <MobileNavLink
                 href="/application"
-                className="flex items-center gap-3 px-4 py-4 text-[9px] font-black tracking-[0.14em] text-[#003B73] hover:bg-[#F4F4F0]"
-              >
-                <FileText size={14} />
-                APPLICATION
-              </Link>
+                icon={<Package size={15} />}
+                label="BUY $DNGT"
+              />
 
-              <Link
-                href="/transparency"
-                className="flex items-center gap-3 px-4 py-4 text-[9px] font-black tracking-[0.14em] text-[#003B73] hover:bg-[#F4F4F0]"
-              >
-                <ShieldCheck size={14} />
-                TRANSPARENCY
-              </Link>
+              <MobileNavLink
+                href="/tokenomics"
+                icon={<ShieldCheck size={15} />}
+                label="TOKENOMICS"
+              />
 
-              <Link
+              <MobileNavLink
+                href="/dashboard/airdrop"
+                icon={<Sparkles size={15} />}
+                label="AIRDROP"
+              />
+
+              <MobileNavLink
                 href="/"
-                className="flex items-center gap-3 px-4 py-4 text-[9px] font-black tracking-[0.14em] text-[#003B73] hover:bg-[#F4F4F0]"
-              >
-                <ExternalLink size={14} />
-                BACK TO SITE
-              </Link>
-            </div>
+                icon={<ExternalLink size={15} />}
+                label="BACK TO SITE"
+              />
+
+            </nav>
+
           </div>
         )}
+
       </header>
 
+
       {/* ============================================================
-          PAGE
+          DASHBOARD CONTENT
       ============================================================ */}
-      <div className="mx-auto max-w-[1500px] px-5 py-8 md:px-8 md:py-12">
-        {/* HEADER */}
-        <section className="mb-10 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+
+      <div className="mx-auto max-w-[1500px] px-5 py-7 md:px-8 md:py-10">
+
+
+        {/* ============================================================
+            PAGE HEADER
+        ============================================================ */}
+
+        <section className="mb-7 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+
           <div>
-            <div className="mb-5 flex items-center gap-3 text-[9px] font-black tracking-[0.2em] text-[#003B73]">
-              <span className="h-[2px] w-8 bg-[#F5E900]" />
-              ACCOUNT OVERVIEW
+
+            <div className="mb-4 flex items-center gap-3 text-[8px] font-black tracking-[0.2em] text-[#003B73]">
+
+              <span className="h-[3px] w-8 bg-[#F5E900]" />
+
+              DNGT ACCOUNT
+
             </div>
 
-            <h1 className="text-[clamp(3rem,7vw,6.5rem)] font-black leading-[0.84] tracking-[-0.06em] text-[#003B73]">
-              YOUR
+            <h1 className="text-[clamp(3.2rem,7vw,6rem)] font-black leading-[0.78] tracking-[-0.07em] text-[#003B73]">
+
+              HELLO,
               <br />
-              DNGT.
+
+              {account.name.toUpperCase()}
+
+              <span className="text-[#F5E900]">
+                .
+              </span>
+
             </h1>
 
-            <p className="mt-6 max-w-lg text-sm leading-6 text-[#071A2F]/50">
-              Manage your application, track your allocation and
-              view your DNGT account activity.
+            <p className="mt-5 max-w-lg text-sm leading-6 text-[#071A2F]/50">
+              Your $DNGT, wallet and account activity — all in one place.
             </p>
+
           </div>
 
-          <Link
-            href="/application"
-            className="inline-flex h-12 items-center justify-center gap-3 bg-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
-          >
-            VIEW APPLICATION
-            <ArrowRight size={14} />
-          </Link>
-        </section>
 
-        {/* ==========================================================
-            STATUS BANNER
-        ========================================================== */}
-        <section className="mb-5 border border-[#F5E900] bg-[#F5E900] p-5 md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-start gap-4">
-              <div className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center bg-[#003B73] text-white">
-                <FileText size={16} />
-              </div>
-
-              <div>
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/55">
-                  APPLICATION STATUS
-                </div>
-
-                <div className="mt-1 text-sm font-black tracking-[-0.01em] text-[#003B73]">
-                  {application.status}
-                </div>
-
-                <p className="mt-1 text-[10px] leading-5 text-[#003B73]/55">
-                  Application {application.id}
-                </p>
-              </div>
-            </div>
+          <div className="flex flex-col gap-3 sm:flex-row">
 
             <Link
-              href="/application"
-              className="flex items-center gap-2 text-[8px] font-black tracking-[0.14em] text-[#003B73]"
+              href="/airdrop"
+              className="flex h-12 items-center justify-center gap-3 border border-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:bg-white"
             >
-              VIEW DETAILS
-              <ArrowRight size={13} />
+              AIRDROP
+              <ArrowUpRight size={14} />
             </Link>
+
+            <Link
+              href="/buy"
+              className="group flex h-12 items-center justify-center gap-3 bg-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
+            >
+              BUY MORE $DNGT
+
+              <ArrowRight
+                size={14}
+                className="transition-transform group-hover:translate-x-1"
+              />
+            </Link>
+
           </div>
+
         </section>
 
-        {/* ==========================================================
-            MAIN GRID
-        ========================================================== */}
-        <div className="grid gap-5 lg:grid-cols-[1.55fr_0.9fr]">
-          {/* LEFT */}
-          <div className="space-y-5">
-            {/* APPLICATION CARD */}
-            <section className="border border-[#003B73]/10 bg-[#003B73] text-white">
-              <div className="flex items-center justify-between border-b border-white/10 px-6 py-5 md:px-8">
-                <div>
-                  <div className="text-[8px] font-black tracking-[0.18em] text-white/45">
-                    YOUR APPLICATION
-                  </div>
 
-                  <div className="mt-1 text-[9px] font-black tracking-[0.12em] text-white">
-                    {application.id}
-                  </div>
-                </div>
+        {/* ============================================================
+            MAIN ACCOUNT HERO
+        ============================================================ */}
 
-                <span className="border border-[#F5E900]/40 px-3 py-2 text-[7px] font-black tracking-[0.14em] text-[#F5E900]">
-                  PENDING
-                </span>
-              </div>
+        <section className="mb-5 grid gap-5 lg:grid-cols">
 
-              <div className="grid md:grid-cols-2">
-                <div className="border-b border-white/10 p-6 md:border-b-0 md:border-r md:p-8">
-                  <div className="text-[8px] font-black tracking-[0.16em] text-white/40">
-                    APPLICATION VALUE
-                  </div>
 
-                  <div className="mt-3 text-[clamp(2.3rem,5vw,4.5rem)] font-black leading-none tracking-[-0.05em] text-white">
-                    {formatNaira(application.amount)}
-                  </div>
+{/* YOUR $DNGT + TOKEN STATUS */}
 
-                  <div className="mt-3 text-[9px] text-white/40">
-                    At proposed offer price of ₦5.25 / $DNGT
-                  </div>
-                </div>
+<div className="relative overflow-hidden bg-[#003B73] p-6 text-white md:p-8">
 
-                <div className="p-6 md:p-8">
-                  <div className="text-[8px] font-black tracking-[0.16em] text-white/40">
-                    TOKENS REQUESTED
-                  </div>
+  {/* Background $ */}
+  <div
+    className="pointer-events-none absolute -right-10 -top-16 text-[190px] font-black leading-none text-white/[0.025]"
+    aria-hidden="true"
+  >
+    $
+  </div>
 
-                  <div className="mt-3 text-[clamp(2.3rem,5vw,4.5rem)] font-black leading-none tracking-[-0.05em] text-[#F5E900]">
-                    {application.requestedTokens.toLocaleString()}
-                  </div>
+  <div className="relative">
 
-                  <div className="mt-3 text-[9px] text-white/40">
-                    $DNGT
-                  </div>
-                </div>
-              </div>
-            </section>
+    {/* HEADER */}
+    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
 
-            {/* ALLOCATION */}
-            <section className="border border-[#003B73]/10 bg-white">
-              <div className="border-b border-[#003B73]/10 px-6 py-5 md:px-8">
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/45">
-                  ALLOCATION
-                </div>
+      <div>
 
-                <h2 className="mt-2 text-xl font-black tracking-[-0.03em] text-[#003B73]">
-                  APPLICATION BREAKDOWN
-                </h2>
-              </div>
+        <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
+          YOUR $DNGT
+        </div>
 
-              <div className="divide-y divide-[#003B73]/10">
-                <DashboardRow
-                  label="REQUESTED"
-                  value="380,952 $DNGT"
-                />
+        <div className="mt-3 flex items-end gap-3">
 
-                <DashboardRow
-                  label="ALLOCATED"
-                  value="—"
-                  muted
-                />
+          <h2 className="text-[clamp(3rem,6vw,5rem)] font-black leading-none tracking-[-0.07em]">
+            {formatNumber(purchase.tokens)}
+          </h2>
 
-                <DashboardRow
-                  label="REFUND"
-                  value="—"
-                  muted
-                />
+          <span className="mb-1 text-[9px] font-black tracking-[0.16em] text-[#F5E900]">
+            $DNGT
+          </span>
 
-                <DashboardRow
-                  label="ALLOCATION STATUS"
-                  value="PENDING"
-                  highlight
-                />
-              </div>
-            </section>
+        </div>
 
-            {/* NEXT STEPS */}
-            <section className="border border-[#003B73]/10 bg-white">
-              <div className="border-b border-[#003B73]/10 px-6 py-5 md:px-8">
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/45">
-                  PROCESS
-                </div>
+      </div>
 
-                <h2 className="mt-2 text-xl font-black tracking-[-0.03em] text-[#003B73]">
-                  WHAT HAPPENS NEXT
-                </h2>
-              </div>
+      {/* STATUS */}
+      <div className="inline-flex w-fit items-center gap-2 border border-[#F5E900]/30 bg-[#F5E900]/10 px-3 py-2 text-[7px] font-black tracking-[0.14em] text-[#F5E900]">
 
-              <div className="grid md:grid-cols-3">
-                <ProcessStep
-                  number="01"
-                  title="APPLICATION"
-                  description="Your application is recorded against your account."
-                  active
-                />
+        <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
 
-                <ProcessStep
-                  number="02"
-                  title="ALLOCATION"
-                  description="Final allocation is calculated according to the offering mechanism."
-                />
+        {purchase.status}
 
-                <ProcessStep
-                  number="03"
-                  title="DISTRIBUTION"
-                  description="Allocated $DNGT is distributed according to the final process."
-                />
-              </div>
-            </section>
+      </div>
+
+    </div>
+
+
+    {/* STATS */}
+    <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+
+      <DarkStat
+        label="PURCHASE"
+        value={formatNaira(purchase.amount)}
+      />
+
+      <DarkStat
+        label="PRICE"
+        value="₦5.25"
+      />
+
+      <DarkStat
+        label="TRADING OPENS"
+        value="OCT 13"
+      />
+
+    </div>
+
+
+    {/* TOKEN STATUS */}
+    <div className="mt-6 border-t border-white/10 pt-6">
+
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+
+        <div>
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
+            TOKEN STATUS
           </div>
 
-          {/* RIGHT */}
-          <aside className="space-y-5">
-            {/* ACCOUNT */}
+          <h3 className="mt-2 text-[clamp(2.5rem,5vw,4rem)] font-black leading-[0.85] tracking-[-0.06em]">
+            LOCKED<span className="text-[#F5E900]">.</span>
+          </h3>
+
+        </div>
+
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center bg-[#F5E900] text-[#003B73]">
+          <LockKeyhole size={19} />
+        </div>
+
+      </div>
+
+
+      <p className="mt-5 max-w-lg text-xs leading-6 text-white/55">
+        Your $DNGT has been issued to your wallet.
+        Tokens remain non-transferable until October 13.
+      </p>
+
+
+      {/* TRADING DATE */}
+      <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
+
+        <span className="text-[7px] font-black tracking-[0.16em] text-white/35">
+          TRADING OPENS
+        </span>
+
+        <span className="text-sm font-black text-[#F5E900]">
+          OCTOBER 13
+        </span>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+        </section>
+
+
+
+
+
+        {/* ============================================================
+            CONTENT GRID
+        ============================================================ */}
+
+        <div className="grid gap-5 lg:grid-cols-[1.55fr_0.85fr]">
+
+
+          {/* ========================================================
+              LEFT
+          ======================================================== */}
+
+          <div className="space-y-5">
+
+
+            {/* RECENT ACTIVITY */}
+
             <section className="border border-[#003B73]/10 bg-white">
-              <div className="border-b border-[#003B73]/10 px-6 py-5">
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/45">
-                  ACCOUNT
+
+              <div className="flex flex-col gap-2 border-b border-[#003B73]/10 px-6 py-5 sm:flex-row sm:items-center sm:justify-between md:px-8">
+
+                <div>
+
+                  <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
+                    ACTIVITY
+                  </div>
+
+                  <h2 className="mt-2 text-xl font-black tracking-[-0.04em] text-[#003B73]">
+                    RECENT ACTIVITY
+                  </h2>
+
                 </div>
 
-                <h2 className="mt-2 text-xl font-black tracking-[-0.03em] text-[#003B73]">
-                  ACCOUNT DETAILS
-                </h2>
+                <span className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/25">
+                  YOUR ACCOUNT
+                </span>
+
               </div>
 
-              <div className="p-6">
-                <AccountRow
-                  label="NAME"
-                  value="Daniel"
+
+              <div className="divide-y divide-[#003B73]/10">
+
+                <ActivityRow
+                  icon={<Check size={14} />}
+                  title="$DNGT PURCHASE"
+                  detail="Purchase confirmed"
+                  value={`+${formatNumber(purchase.tokens)} $DNGT`}
                 />
 
-                <AccountRow
-                  label="EMAIL"
-                  value="daniel@example.com"
+                <ActivityRow
+                  icon={<Wallet size={14} />}
+                  title="WALLET CONNECTED"
+                  detail={`${wallet.network} network`}
+                  value={shortenAddress(wallet.address)}
                 />
 
-                <AccountRow
-                  label="ACCOUNT"
-                  value="ACTIVE"
+                <ActivityRow
+                  icon={<LockKeyhole size={14} />}
+                  title="TOKENS LOCKED"
+                  detail="Transferability opens October 13"
+                  value="LOCKED"
                 />
+
               </div>
+
             </section>
 
+
+
+          </div>
+
+
+          {/* ========================================================
+              RIGHT
+          ======================================================== */}
+
+          <aside className="space-y-5">
+
+
             {/* WALLET */}
-            <section className="border border-[#003B73]/10 bg-[#071A2F] text-white">
+
+            <section className="bg-[#071A2F] text-white">
+
               <div className="border-b border-white/10 px-6 py-5">
+
                 <div className="flex items-center justify-between">
+
                   <div>
-                    <div className="text-[8px] font-black tracking-[0.18em] text-white/40">
+
+                    <div className="text-[8px] font-black tracking-[0.18em] text-white/35">
                       WALLET
                     </div>
 
-                    <h2 className="mt-2 text-xl font-black tracking-[-0.03em]">
-                      CONNECTED WALLET
+                    <h2 className="mt-2 text-xl font-black tracking-[-0.04em]">
+                      YOUR WALLET
                     </h2>
+
                   </div>
 
                   <Wallet
-                    size={20}
+                    size={19}
                     className="text-[#F5E900]"
                   />
+
                 </div>
+
               </div>
 
+
               <div className="p-6">
-                <div className="text-[8px] font-black tracking-[0.16em] text-white/40">
-                  ADDRESS
+
+                <div className="text-[7px] font-black tracking-[0.16em] text-white/30">
+                  CONNECTED
                 </div>
 
-                <div className="mt-3 flex items-center justify-between gap-3 border border-white/10 px-4 py-3">
-                  <span className="truncate font-mono text-[10px] text-white/80">
-                    0x1111...1111
+
+                <div className="mt-3 flex items-center justify-between gap-3 border border-white/10 bg-white/[0.03] px-4 py-3">
+
+                  <span className="truncate font-mono text-[10px] text-white/75">
+                    {shortenAddress(wallet.address)}
                   </span>
 
                   <button
                     type="button"
-                    className="shrink-0 text-white/45 transition hover:text-white"
+                    onClick={copyWallet}
+                    className="shrink-0 text-white/35 transition hover:text-white"
                     aria-label="Copy wallet address"
                   >
-                    <Copy size={14} />
+                    {copied ? (
+                      <Check size={14} />
+                    ) : (
+                      <Copy size={14} />
+                    )}
                   </button>
+
                 </div>
 
-                <div className="mt-5 grid grid-cols-2 gap-3">
-                  <div className="border border-white/10 p-4">
-                    <div className="text-[7px] font-black tracking-[0.14em] text-white/35">
-                      NETWORK
-                    </div>
 
-                    <div className="mt-2 text-sm font-black text-white">
-                      BASE
-                    </div>
-                  </div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
 
-                  <div className="border border-white/10 p-4">
-                    <div className="text-[7px] font-black tracking-[0.14em] text-white/35">
-                      ASSET
-                    </div>
+                  <DarkMiniCard
+                    label="NETWORK"
+                    value={wallet.network}
+                  />
 
-                    <div className="mt-2 text-sm font-black text-white">
-                      USDC
-                    </div>
-                  </div>
+                  <DarkMiniCard
+                    label="ASSET"
+                    value="$DNGT"
+                  />
+
                 </div>
+
+
+                <div className="mt-5 flex items-center gap-2 text-[8px] text-white/35">
+
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
+
+                  Wallet connected
+
+                </div>
+
               </div>
+
             </section>
 
-            {/* DNGT NUMBERS */}
-            <section className="border border-[#003B73]/10 bg-white">
-              <div className="border-b border-[#003B73]/10 px-6 py-5">
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/45">
-                  THE NUMBERS
-                </div>
-              </div>
 
-              <div className="divide-y divide-[#003B73]/10">
-                {stats.map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="flex items-end justify-between gap-5 px-6 py-5"
-                  >
-                    <span className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/40">
-                      {stat.label}
-                    </span>
+            {/* TOKENOMICS */}
 
-                    <span className="text-right text-sm font-black text-[#003B73]">
-                      {stat.value}
-                      {stat.suffix && (
-                        <span className="ml-1 text-[#003B73]/45">
-                          {stat.suffix}
-                        </span>
-                      )}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
 
-            {/* TRANSPARENCY */}
-            <Link
-              href="/transparency"
-              className="group block border border-[#003B73] bg-[#F5E900] p-6 transition hover:bg-[#003B73]"
-            >
-              <div className="flex items-start justify-between gap-5">
-                <div>
-                  <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/55 group-hover:text-white/55">
-                    PUBLIC RECORD
-                  </div>
-
-                  <div className="mt-2 text-xl font-black tracking-[-0.03em] text-[#003B73] group-hover:text-white">
-                    TRANSPARENCY
-                  </div>
-
-                  <p className="mt-2 text-[10px] leading-5 text-[#003B73]/55 group-hover:text-white/55">
-                    View treasury information and public project
-                    disclosures.
-                  </p>
-                </div>
-
-                <ArrowUpRight
-                  size={20}
-                  className="shrink-0 text-[#003B73] transition group-hover:text-white"
-                />
-              </div>
-            </Link>
           </aside>
+
         </div>
 
-        {/* ==========================================================
-            MARKET REFERENCE
-        ========================================================== */}
-        <section className="mt-5 border border-[#003B73]/10 bg-white">
-          <div className="flex flex-col gap-5 px-6 py-6 md:flex-row md:items-center md:justify-between md:px-8">
-            <div>
-              <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/45">
-                $DNGT
-              </div>
 
-              <h2 className="mt-2 text-xl font-black tracking-[-0.03em] text-[#003B73]">
-                MARKET REFERENCE
-              </h2>
+        {/* ============================================================
+            DISCLAIMER
+        ============================================================ */}
 
-              <p className="mt-2 max-w-xl text-[10px] leading-5 text-[#071A2F]/45">
-                The proposed offer price is not a guaranteed future
-                market price. Any secondary-market price would be
-                determined by market activity after trading begins.
+        <section className="mt-5 border border-[#003B73]/10 bg-white px-6 py-5 md:px-8">
+
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+
+            <div className="flex items-start gap-3">
+
+              <ShieldCheck
+                size={15}
+                className="mt-0.5 shrink-0 text-[#003B73]/30"
+              />
+
+              <p className="max-w-3xl text-[8px] leading-5 text-[#071A2F]/35">
+                $DNGT is an independent meme token inspired by the
+                Dangote Refinery IPO and Nigerian internet culture.
+                It is not issued by, sponsored by, endorsed by or
+                affiliated with Dangote Industries.
               </p>
+
             </div>
 
-            <div className="flex items-center gap-5">
-              <div>
-                <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
-                  PROPOSED PRICE
-                </div>
 
-                <div className="mt-1 text-2xl font-black tracking-[-0.04em] text-[#003B73]">
-                  ₦5.25
-                </div>
-              </div>
+            <Link
+              href="/tokenomics"
+              className="shrink-0 text-[8px] font-black tracking-[0.14em] text-[#003B73]"
+            >
+              VIEW TOKENOMICS →
+            </Link>
 
-              <div className="h-10 w-px bg-[#003B73]/10" />
-
-              <div>
-                <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
-                  MARKET PRICE
-                </div>
-
-                <div className="mt-1 flex items-center gap-1 text-2xl font-black tracking-[-0.04em] text-[#003B73]/25">
-                  —
-                  <ArrowDownRight size={16} />
-                </div>
-              </div>
-            </div>
           </div>
+
         </section>
+
       </div>
 
-      {/* FOOTER */}
+
+      {/* ============================================================
+          FOOTER
+      ============================================================ */}
+
       <footer className="mt-8 border-t border-[#003B73]/10 bg-white">
+
         <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-5 py-7 md:flex-row md:items-center md:justify-between md:px-8">
+
           <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/30">
             © 2026 DNGT. INDEPENDENT DIGITAL ASSET CONCEPT.
           </div>
 
           <div className="flex gap-6 text-[7px] font-black tracking-[0.14em] text-[#003B73]/40">
+
             <Link
-              href="/transparency"
+              href="/tokenomics"
               className="transition hover:text-[#003B73]"
             >
-              TRANSPARENCY
+              TOKENOMICS
             </Link>
 
             <Link
@@ -619,48 +739,235 @@ export default function DashboardPage() {
             >
               HOME
             </Link>
+
           </div>
+
         </div>
+
       </footer>
+
     </main>
   );
 }
 
+
 /* ================================================================
-   COMPONENTS
+   NAV COMPONENTS
 ================================================================ */
 
-function DashboardRow({
+function DashboardNavLink({
+  href,
+  label,
+  active = false,
+}: {
+  href: string;
+  label: string;
+  active?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group relative py-3 text-[9px] font-black tracking-[0.14em] text-[#003B73]"
+    >
+      {label}
+
+      <span
+        className={`absolute bottom-0 left-0 h-[3px] bg-[#F5E900] transition-all duration-300 ${
+          active
+            ? "w-full"
+            : "w-0 group-hover:w-full"
+        }`}
+      />
+    </Link>
+  );
+}
+
+
+function MobileNavLink({
+  href,
+  icon,
+  label,
+  active = false,
+}: {
+  href: string;
+  icon: ReactNode;
+  label: string;
+  active?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`flex items-center gap-3 px-4 py-4 text-[9px] font-black tracking-[0.14em] ${
+        active
+          ? "bg-[#003B73] text-white"
+          : "text-[#003B73] hover:bg-[#F4F4F0]"
+      }`}
+    >
+      {icon}
+      {label}
+    </Link>
+  );
+}
+
+
+/* ================================================================
+   DASHBOARD COMPONENTS
+================================================================ */
+
+function DarkStat({
   label,
   value,
-  muted = false,
-  highlight = false,
 }: {
   label: string;
   value: string;
-  muted?: boolean;
-  highlight?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-5 px-6 py-5 md:px-8">
-      <span className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-        {label}
-      </span>
+    <div className="border border-white/10 bg-white/[0.04] p-4">
 
-      <span
-        className={`text-right text-sm font-black ${
-          highlight
-            ? "text-[#0057A8]"
-            : muted
-              ? "text-[#071A2F]/25"
-              : "text-[#003B73]"
-        }`}
-      >
+      <div className="text-[7px] font-black tracking-[0.14em] text-white/30">
+        {label}
+      </div>
+
+      <div className="mt-2 text-sm font-black text-white">
         {value}
-      </span>
+      </div>
+
     </div>
   );
 }
+
+
+function DarkMiniCard({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="border border-white/10 p-4">
+
+      <div className="text-[7px] font-black tracking-[0.14em] text-white/30">
+        {label}
+      </div>
+
+      <div className="mt-2 text-sm font-black text-white">
+        {value}
+      </div>
+
+    </div>
+  );
+}
+
+
+function QuickAction({
+  href,
+  icon,
+  label,
+  description,
+  yellow = false,
+}: {
+  href: string;
+  icon: ReactNode;
+  label: string;
+  description: string;
+  yellow?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`group border p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${
+        yellow
+          ? "border-[#003B73] bg-[#F5E900]"
+          : "border-[#003B73]/10 bg-white"
+      }`}
+    >
+
+      <div className="flex items-start justify-between gap-4">
+
+        <div
+          className={`flex h-9 w-9 items-center justify-center ${
+            yellow
+              ? "bg-[#003B73] text-[#F5E900]"
+              : "bg-[#F4F4F0] text-[#003B73]"
+          }`}
+        >
+          {icon}
+        </div>
+
+        <ArrowUpRight
+          size={15}
+          className={`transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+            yellow
+              ? "text-[#003B73]/50"
+              : "text-[#003B73]/25"
+          }`}
+        />
+
+      </div>
+
+      <div className="mt-5 text-[9px] font-black tracking-[0.14em] text-[#003B73]">
+        {label}
+      </div>
+
+      <p
+        className={`mt-2 text-[10px] leading-5 ${
+          yellow
+            ? "text-[#003B73]/55"
+            : "text-[#071A2F]/40"
+        }`}
+      >
+        {description}
+      </p>
+
+    </Link>
+  );
+}
+
+
+function ActivityRow({
+  icon,
+  title,
+  detail,
+  value,
+}: {
+  icon: ReactNode;
+  title: string;
+  detail: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-6 py-5 md:px-8">
+
+      <div className="flex min-w-0 items-center gap-4">
+
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#F4F4F0] text-[#003B73]">
+          {icon}
+        </div>
+
+        <div className="min-w-0">
+
+          <div className="text-[8px] font-black tracking-[0.14em] text-[#003B73]">
+            {title}
+          </div>
+
+          <div className="mt-1 truncate text-[9px] text-[#071A2F]/35">
+            {detail}
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <div className="shrink-0 text-right text-[8px] font-black text-[#003B73] sm:text-[9px]">
+        {value}
+      </div>
+
+    </div>
+  );
+}
+
 
 function AccountRow({
   label,
@@ -671,51 +978,15 @@ function AccountRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-5 border-b border-[#003B73]/10 py-4 last:border-0">
+
       <span className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/40">
         {label}
       </span>
 
-      <span className="max-w-[60%] truncate text-right text-[10px] font-black text-[#003B73]">
+      <span className="max-w-[65%] truncate text-right text-[10px] font-black text-[#003B73]">
         {value}
       </span>
-    </div>
-  );
-}
 
-function ProcessStep({
-  number,
-  title,
-  description,
-  active = false,
-}: {
-  number: string;
-  title: string;
-  description: string;
-  active?: boolean;
-}) {
-  return (
-    <div
-      className={`border-b border-[#003B73]/10 p-6 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0 ${
-        active ? "bg-[#F4F4F0]" : "bg-white"
-      }`}
-    >
-      <div
-        className={`text-[9px] font-black tracking-[0.15em] ${
-          active
-            ? "text-[#0057A8]"
-            : "text-[#003B73]/25"
-        }`}
-      >
-        {number}
-      </div>
-
-      <div className="mt-5 text-[9px] font-black tracking-[0.15em] text-[#003B73]">
-        {title}
-      </div>
-
-      <p className="mt-3 text-[10px] leading-5 text-[#071A2F]/45">
-        {description}
-      </p>
     </div>
   );
 }
