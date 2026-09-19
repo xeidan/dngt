@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createClient } from "@/lib/supabase/client";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -24,37 +25,63 @@ import {
 } from "lucide-react";
 
 /* ================================================================
-   ACCOUNT DATA
+   BACKEND DATA
 ================================================================ */
 
-const account = {
-  name: "Daniel",
-  email: "daniel@example.com",
+type Profile = {
+  id: string;
+  full_name: string;
+  email: string | null;
+  referral_code: string;
 };
 
-const purchase = {
-  id: "DNGT-48219371",
-  amount: 2_000_000,
-  tokens: 380_952,
-  price: 5.25,
-  status: "TOKENS ISSUED",
+type TokenBalance = {
+  total_tokens: number | string;
+  locked_tokens: number | string;
+  unlocked_tokens: number | string;
 };
 
-const wallet = {
-  address: "0x1111111111111111111111111111111111111111",
-  network: "BASE",
+type Application = {
+  id: string;
+  application_number: string;
+  amount_ngn: number | string;
+  token_price_ngn: number | string;
+  token_amount: number | string;
+  status: string;
+  created_at: string;
 };
 
+type Purchase = {
+  id: string;
+  purchase_reference: string;
+  amount_ngn: number | string;
+  token_price_ngn: number | string;
+  token_amount: number | string;
+  payment_method: string;
+  payment_status: string;
+  token_status: string;
+  transaction_reference: string | null;
+  created_at: string;
+};
+
+type WalletRecord = {
+  id: string;
+  address: string;
+  network: string;
+  is_primary: boolean;
+};
+
+const supabase = createClient();
 
 /* ================================================================
    HELPERS
 ================================================================ */
 
-const formatNaira = (value: number) =>
-  `₦${value.toLocaleString("en-NG")}`;
+const formatNaira = (value: number | string) =>
+  `₦${Number(value).toLocaleString("en-NG")}`;
 
-const formatNumber = (value: number) =>
-  value.toLocaleString("en-NG");
+const formatNumber = (value: number | string) =>
+  Number(value).toLocaleString("en-NG");
 
 const shortenAddress = (address: string) =>
   `${address.slice(0, 6)}...${address.slice(-4)}`;
@@ -68,8 +95,102 @@ export default function DashboardPage() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [tokenBalance, setTokenBalance] = useState<TokenBalance | null>(null);
+  const [application, setApplication] = useState<Application | null>(null);
+  const [purchase, setPurchase] = useState<Purchase | null>(null);
+  const [wallet, setWallet] = useState<WalletRecord | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function loadDashboard() {
+      setLoading(true);
+      setError(null);
+
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+
+      if (authError || !authData.user) {
+        if (mounted) {
+          setError("YOUR SESSION COULD NOT BE LOADED.");
+          setLoading(false);
+        }
+        return;
+      }
+
+      const id = authData.user.id;
+      const [profileResult, balanceResult, applicationResult, purchaseResult, walletResult] =
+        await Promise.all([
+          supabase.from("profiles").select("id, full_name, email, referral_code").eq("id", id).maybeSingle(),
+          supabase.from("token_balances").select("total_tokens, locked_tokens, unlocked_tokens").eq("user_id", id).maybeSingle(),
+          supabase.from("applications").select("id, application_number, amount_ngn, token_price_ngn, token_amount, status, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          supabase.from("purchases").select("id, purchase_reference, amount_ngn, token_price_ngn, token_amount, payment_method, payment_status, token_status, transaction_reference, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+          supabase.from("wallets").select("id, address, network, is_primary").eq("user_id", id).order("is_primary", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        ]);
+
+      const firstError = [
+        profileResult.error,
+        balanceResult.error,
+        applicationResult.error,
+        purchaseResult.error,
+        walletResult.error,
+      ].find(Boolean);
+
+      if (!mounted) return;
+
+      if (firstError) {
+        setError("WE COULD NOT LOAD ALL ACCOUNT DATA. PLEASE REFRESH.");
+      }
+
+      setProfile(profileResult.data as Profile | null);
+      setTokenBalance(balanceResult.data as TokenBalance | null);
+      setApplication(applicationResult.data as Application | null);
+      setPurchase(purchaseResult.data as Purchase | null);
+      setWallet(walletResult.data as WalletRecord | null);
+      setLoading(false);
+    }
+
+    loadDashboard();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const displayName = useMemo(() => {
+    const name = profile?.full_name?.trim();
+    return name || "DNGT USER";
+  }, [profile]);
+
+  const initials = useMemo(() => {
+    const parts = displayName.split(/\s+/).filter(Boolean);
+    return (parts.slice(0, 2).map((part) => part[0]).join("") || "D").toUpperCase();
+  }, [displayName]);
+
+  const totalTokens = Number(tokenBalance?.total_tokens ?? purchase?.token_amount ?? 0);
+  const lockedTokens = Number(tokenBalance?.locked_tokens ?? (purchase?.token_status === "LOCKED" ? purchase?.token_amount ?? 0 : 0));
+  const purchaseAmount = Number(purchase?.amount_ngn ?? application?.amount_ngn ?? 0);
+  const tokenStatus = tokenBalance
+    ? lockedTokens > 0 && Number(tokenBalance.unlocked_tokens) === 0
+      ? "LOCKED"
+      : Number(tokenBalance.unlocked_tokens) > 0
+        ? "TOKENS ISSUED"
+        : "NO TOKENS YET"
+    : purchase?.token_status === "LOCKED"
+      ? "LOCKED"
+      : purchase?.token_status === "UNLOCKED"
+        ? "TOKENS ISSUED"
+        : "NO TOKENS YET";
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    window.location.href = "/login";
+  }
 
   async function copyWallet() {
+    if (!wallet?.address) return;
     try {
       await navigator.clipboard.writeText(wallet.address);
 
@@ -165,13 +286,13 @@ export default function DashboardPage() {
               >
 
                 <span className="flex h-8 w-8 items-center justify-center bg-[#003B73] text-[8px] font-black text-white">
-                  DK
+                  {initials}
                 </span>
 
                 <span className="text-left">
 
                   <span className="block text-[8px] font-black tracking-[0.12em] text-[#003B73]">
-                    {account.name.toUpperCase()}
+                    {displayName.toUpperCase()}
                   </span>
 
                   <span className="block text-[7px] text-[#003B73]/40">
@@ -203,6 +324,7 @@ export default function DashboardPage() {
 
                   <button
                     type="button"
+                    onClick={handleLogout}
                     className="flex w-full items-center gap-3 px-3 py-3 text-[8px] font-black tracking-[0.12em] text-[#003B73] hover:bg-[#F4F4F0]"
                   >
                     <LogOut size={13} />
@@ -304,6 +426,12 @@ export default function DashboardPage() {
 
       <div className="mx-auto max-w-[1500px] px-5 py-7 md:px-8 md:py-10">
 
+        {error && (
+          <div className="mb-5 border border-red-200 bg-red-50 px-5 py-4 text-[8px] font-black tracking-[0.14em] text-red-700">
+            {error}
+          </div>
+        )}
+
 
         {/* ============================================================
             PAGE HEADER
@@ -326,7 +454,7 @@ export default function DashboardPage() {
               HELLO,
               <br />
 
-              {account.name.toUpperCase()}
+              {displayName.toUpperCase()}
 
               <span className="text-[#F5E900]">
                 .
@@ -344,7 +472,7 @@ export default function DashboardPage() {
           <div className="flex flex-col gap-3 sm:flex-row">
 
             <Link
-              href="/airdrop"
+              href="/dashboard/airdrop"
               className="flex h-12 items-center justify-center gap-3 border border-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:bg-white"
             >
               AIRDROP
@@ -352,7 +480,7 @@ export default function DashboardPage() {
             </Link>
 
             <Link
-              href="/buy"
+              href="/application"
               className="group flex h-12 items-center justify-center gap-3 bg-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
             >
               BUY MORE $DNGT
@@ -397,11 +525,12 @@ export default function DashboardPage() {
         <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
           YOUR $DNGT
         </div>
+        {loading && <div className="mt-2 text-[7px] font-black tracking-[0.14em] text-white/30">LOADING ACCOUNT DATA…</div>}
 
         <div className="mt-3 flex items-end gap-3">
 
           <h2 className="text-[clamp(3rem,6vw,5rem)] font-black leading-none tracking-[-0.07em]">
-            {formatNumber(purchase.tokens)}
+            {formatNumber(totalTokens)}
           </h2>
 
           <span className="mb-1 text-[9px] font-black tracking-[0.16em] text-[#F5E900]">
@@ -417,7 +546,7 @@ export default function DashboardPage() {
 
         <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
 
-        {purchase.status}
+        {tokenStatus}
 
       </div>
 
@@ -429,7 +558,7 @@ export default function DashboardPage() {
 
       <DarkStat
         label="PURCHASE"
-        value={formatNaira(purchase.amount)}
+        value={formatNaira(purchaseAmount)}
       />
 
       <DarkStat
@@ -457,7 +586,7 @@ export default function DashboardPage() {
           </div>
 
           <h3 className="mt-2 text-[clamp(2.5rem,5vw,4rem)] font-black leading-[0.85] tracking-[-0.06em]">
-            LOCKED<span className="text-[#F5E900]">.</span>
+            {tokenStatus}<span className="text-[#F5E900]">.</span>
           </h3>
 
         </div>
@@ -470,8 +599,9 @@ export default function DashboardPage() {
 
 
       <p className="mt-5 max-w-lg text-xs leading-6 text-white/55">
-        Your $DNGT has been issued to your wallet.
-        Tokens remain non-transferable until October 13.
+        {totalTokens > 0
+          ? `Your $DNGT balance is ${formatNumber(totalTokens)} tokens. ${lockedTokens > 0 ? "Tokens remain non-transferable until October 13." : "Your tokens are currently transferable."}`
+          : "You do not have any $DNGT recorded in your account yet."}
       </p>
 
 
@@ -541,25 +671,36 @@ export default function DashboardPage() {
 
               <div className="divide-y divide-[#003B73]/10">
 
-                <ActivityRow
-                  icon={<Check size={14} />}
-                  title="$DNGT PURCHASE"
-                  detail="Purchase confirmed"
-                  value={`+${formatNumber(purchase.tokens)} $DNGT`}
-                />
+                {application && !purchase && (
+                  <ActivityRow
+                    icon={<FileText size={14} />}
+                    title="APPLICATION"
+                    detail={`${application.status} • ${application.application_number}`}
+                    value={formatNaira(application.amount_ngn)}
+                  />
+                )}
+
+                {purchase && (
+                  <ActivityRow
+                    icon={<Check size={14} />}
+                    title="$DNGT PURCHASE"
+                    detail={`${purchase.payment_status} • ${purchase.purchase_reference}`}
+                    value={`+${formatNumber(purchase.token_amount)} $DNGT`}
+                  />
+                )}
 
                 <ActivityRow
                   icon={<Wallet size={14} />}
                   title="WALLET CONNECTED"
-                  detail={`${wallet.network} network`}
-                  value={shortenAddress(wallet.address)}
+                  detail={wallet ? `${wallet.network} network` : "No wallet connected"}
+                  value={wallet ? shortenAddress(wallet.address) : "NOT CONNECTED"}
                 />
 
                 <ActivityRow
                   icon={<LockKeyhole size={14} />}
                   title="TOKENS LOCKED"
-                  detail="Transferability opens October 13"
-                  value="LOCKED"
+                  detail={lockedTokens > 0 ? "Transferability opens October 13" : "No locked tokens"}
+                  value={lockedTokens > 0 ? "LOCKED" : "—"}
                 />
 
               </div>
@@ -618,7 +759,7 @@ export default function DashboardPage() {
                 <div className="mt-3 flex items-center justify-between gap-3 border border-white/10 bg-white/[0.03] px-4 py-3">
 
                   <span className="truncate font-mono text-[10px] text-white/75">
-                    {shortenAddress(wallet.address)}
+                    {wallet ? shortenAddress(wallet.address) : "NO WALLET CONNECTED"}
                   </span>
 
                   <button
@@ -641,7 +782,7 @@ export default function DashboardPage() {
 
                   <DarkMiniCard
                     label="NETWORK"
-                    value={wallet.network}
+                    value={wallet?.network ?? "—"}
                   />
 
                   <DarkMiniCard
@@ -656,7 +797,7 @@ export default function DashboardPage() {
 
                   <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
 
-                  Wallet connected
+                  {wallet ? "Wallet connected" : "No wallet connected"}
 
                 </div>
 
