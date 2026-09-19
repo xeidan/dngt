@@ -35,7 +35,7 @@ export default function ForgotPasswordPage() {
     try {
       const { error: resetError } =
         await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
+          redirectTo: `${window.location.origin}/auth/reset-password`,
         });
 
       if (resetError) {
@@ -185,8 +185,8 @@ export default function ForgotPasswordPage() {
                 </h1>
 
                 <p className="mx-auto mt-4 max-w-sm text-xs leading-6 text-[#071A2F]/50">
-                  If an account exists for that email, you&apos;ll
-                  receive a secure password reset link.
+                  If an account exists for that email, you&apos;ll receive a
+                  secure password reset link.
                 </p>
 
                 <Link

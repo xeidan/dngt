@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
@@ -19,24 +19,72 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
 
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   useEffect(() => {
+    let mounted = true;
+    let recoveryDetected = false;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+
+      if (event === "PASSWORD_RECOVERY" && session) {
+        recoveryDetected = true;
+        setError("");
+        setChecking(false);
+        return;
+      }
+
+      if (event === "SIGNED_IN" && session) {
+        setError("");
+        setChecking(false);
+      }
+    });
+
     async function checkSession() {
       const {
         data: { session },
       } = await supabase.auth.getSession();
 
-      if (!session) {
-        setError(
-          "THIS PASSWORD RESET LINK IS INVALID OR HAS EXPIRED.",
-        );
+      if (!mounted) return;
+
+      if (session) {
+        setError("");
+        setChecking(false);
+        return;
       }
 
-      setChecking(false);
+      // Give Supabase's browser client time to process the recovery URL
+      // and emit PASSWORD_RECOVERY.
+      window.setTimeout(async () => {
+        if (!mounted || recoveryDetected) return;
+
+        const {
+          data: { session: latestSession },
+        } = await supabase.auth.getSession();
+
+        if (!mounted) return;
+
+        if (latestSession) {
+          setError("");
+        } else {
+          setError(
+            "THIS PASSWORD RESET LINK IS INVALID OR HAS EXPIRED.",
+          );
+        }
+
+        setChecking(false);
+      }, 1200);
     }
 
     checkSession();
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
   }, [supabase]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -130,8 +178,21 @@ export default function ResetPasswordPage() {
                 </div>
 
                 {error ? (
-                  <div className="border-2 border-red-500/20 bg-red-50 px-4 py-3 text-[9px] font-black leading-5 tracking-[0.06em] text-red-600">
-                    {error}
+                  <div className="space-y-5">
+                    <div className="border-2 border-red-500/20 bg-red-50 px-4 py-3 text-[9px] font-black leading-5 tracking-[0.06em] text-red-600">
+                      {error}
+                    </div>
+
+                    <Link
+                      href="/auth/forgot-password"
+                      className="group flex h-14 w-full items-center justify-center gap-3 bg-[#003B73] text-[9px] font-black tracking-[0.18em] text-white transition hover:bg-[#0057A8]"
+                    >
+                      REQUEST A NEW LINK
+                      <ArrowRight
+                        size={15}
+                        className="transition-transform group-hover:translate-x-1"
+                      />
+                    </Link>
                   </div>
                 ) : (
                   <form
