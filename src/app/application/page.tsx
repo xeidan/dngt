@@ -750,32 +750,62 @@ export default function ApplicationPage() {
 
       <section className="border-b border-[#003B73]/10 bg-white">
         <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-2 overflow-x-auto px-5 py-5 md:px-8">
-          {[
-            { number: 1, label: "ACCOUNT" },
-            { number: 2, label: "AMOUNT" },
-            { number: 3, label: "WALLET" },
-            { number: 4, label: "PAY" },
-            { number: 5, label: "DONE" },
-          ].map((item) => (
-            <div
-              key={item.number}
-              className="flex shrink-0 items-center gap-2"
-            >
-              <StepIndicator
-                number={item.number}
-                label={item.label}
-                active={Number(step) === item.number}
-                complete={Number(step) > item.number}
-              />
+          
+          <StepIndicator
+            number={1}
+            label="ACCOUNT"
+            active={Number(step) === 1}
+            complete={Number(step) > 1}
+          />
 
-              {item.number < 5 && (
-                <ChevronRight
-                  size={13}
-                  className="shrink-0 text-[#003B73]/15"
-                />
-              )}
-            </div>
-          ))}
+          <ChevronRight
+            size={13}
+            className="shrink-0 text-[#003B73]/15"
+          />
+
+          <StepIndicator
+            number={2}
+            label="AMOUNT"
+            active={Number(step) === 2}
+            complete={Number(step) > 2}
+          />
+
+          <ChevronRight
+            size={13}
+            className="shrink-0 text-[#003B73]/15"
+          />
+
+          <StepIndicator
+            number={3}
+            label="WALLET"
+            active={Number(step) === 3}
+            complete={Number(step) > 3}
+          />
+
+          <ChevronRight
+            size={13}
+            className="shrink-0 text-[#003B73]/15"
+          />
+
+          <StepIndicator
+            number={4}
+            label="PAY"
+            active={Number(step) === 4}
+            complete={Number(step) > 4}
+          />
+
+          <ChevronRight
+            size={13}
+            className="shrink-0 text-[#003B73]/15"
+          />
+
+          <StepIndicator
+            number={5}
+            label="DONE"
+            active={Number(step) === 5}
+            complete={Number(step) > 5}
+          />
+
         </div>
       </section>
 
