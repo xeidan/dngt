@@ -750,37 +750,32 @@ export default function ApplicationPage() {
 
       <section className="border-b border-[#003B73]/10 bg-white">
         <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-2 overflow-x-auto px-5 py-5 md:px-8">
-
           {[
-            [1, "ACCOUNT"],
-            [2, "AMOUNT"],
-            [3, "WALLET"],
-            [4, "PAY"],
-            [5, "DONE"],
-          ].map(([number, label], index) => (
-
+            { number: 1, label: "ACCOUNT" },
+            { number: 2, label: "AMOUNT" },
+            { number: 3, label: "WALLET" },
+            { number: 4, label: "PAY" },
+            { number: 5, label: "DONE" },
+          ].map((item) => (
             <div
-              key={number}
-              className="flex items-center gap-2"
+              key={item.number}
+              className="flex shrink-0 items-center gap-2"
             >
+              <StepIndicator
+                number={item.number}
+                label={item.label}
+                active={Number(step) === item.number}
+                complete={Number(step) > item.number}
+              />
 
-          <StepIndicator
-            number={Number(number)}
-            label={String(label)}
-            active={Number(step) === Number(number)}
-            complete={Number(step) > Number(number)}
-          />
-
-              {index < 4 && (
+              {item.number < 5 && (
                 <ChevronRight
                   size={13}
                   className="shrink-0 text-[#003B73]/15"
                 />
               )}
-
             </div>
           ))}
-
         </div>
       </section>
 
