@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -11,19 +11,43 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const supabase = createClient();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get("signup") === "success") {
+      setMessage(
+        "ACCOUNT CREATED. CHECK YOUR EMAIL TO VERIFY YOUR ACCOUNT.",
+      );
+    }
+
+    if (params.get("verified") === "success") {
+      setMessage("EMAIL VERIFIED. YOU CAN NOW LOG IN.");
+    }
+  }, []);
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
+    setMessage("");
     setLoading(true);
 
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") || "").trim();
+
+    const email = String(form.get("email") || "")
+      .trim()
+      .toLowerCase();
+
     const password = String(form.get("password") || "");
 
     if (!email || !password) {
@@ -32,11 +56,40 @@ export default function LoginPage() {
       return;
     }
 
-    // TODO: Connect authentication to Supabase.
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      const { error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+
+      if (loginError) {
+        const message = loginError.message.toLowerCase();
+
+        if (
+          message.includes("email not confirmed") ||
+          message.includes("email_not_confirmed")
+        ) {
+          setError(
+            "PLEASE VERIFY YOUR EMAIL BEFORE LOGGING IN.",
+          );
+        } else if (
+          message.includes("invalid login credentials")
+        ) {
+          setError("INCORRECT EMAIL OR PASSWORD.");
+        } else {
+          setError(loginError.message.toUpperCase());
+        }
+
+        setLoading(false);
+        return;
+      }
+
       window.location.href = "/dashboard";
-    }, 800);
+    } catch {
+      setError("SOMETHING WENT WRONG. PLEASE TRY AGAIN.");
+      setLoading(false);
+    }
   }
 
   return (
@@ -48,8 +101,6 @@ export default function LoginPage() {
 
       <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between px-5 md:px-8">
-
-          {/* BRAND */}
 
           <Link
             href="/"
@@ -65,8 +116,6 @@ export default function LoginPage() {
             />
           </Link>
 
-          {/* BACK */}
-
           <Link
             href="/"
             className="group flex items-center gap-2 text-[9px] font-black tracking-[0.14em] text-[#003B73]"
@@ -81,7 +130,6 @@ export default function LoginPage() {
 
         </div>
       </header>
-
 
       {/* ============================================================
           LOGIN EXPERIENCE
@@ -108,9 +156,7 @@ export default function LoginPage() {
           $
         </div>
 
-
         <div className="relative mx-auto grid min-h-[calc(100vh-76px)] w-full max-w-[1280px] items-center gap-12 px-5 py-12 md:grid-cols-[1fr_480px] md:px-8 md:py-16 lg:gap-20">
-
 
           {/* ========================================================
               LEFT SIDE
@@ -118,16 +164,11 @@ export default function LoginPage() {
 
           <div className="relative">
 
-            {/* EYEBROW */}
-
             <div className="mb-7 flex items-center gap-3 text-[9px] font-black tracking-[0.2em] text-[#003B73]">
               <span className="h-[3px] w-8 bg-[#F5E900]" />
 
               DNGT ACCOUNT
             </div>
-
-
-            {/* HEADLINE */}
 
             <h1 className="max-w-2xl text-[clamp(4rem,9vw,8rem)] font-black leading-[0.8] tracking-[-0.075em] text-[#003B73]">
               WELCOME
@@ -135,16 +176,11 @@ export default function LoginPage() {
               BACK<span className="text-[#F5E900]">.</span>
             </h1>
 
-
-            {/* DESCRIPTION */}
-
             <p className="mt-8 max-w-md text-sm leading-7 text-[#071A2F]/55 md:text-base">
-              Your $DNGT account is where you manage your application,
-              wallet and everything connected to your Meme IPO journey.
+              Your $DNGT account is where you manage your
+              application, wallet and everything connected to your
+              Meme IPO journey.
             </p>
-
-
-            {/* YELLOW STATEMENT */}
 
             <div className="mt-10 inline-flex rotate-[-2deg] bg-[#F5E900] px-5 py-4 shadow-[6px_6px_0_#003B73]">
               <div>
@@ -163,9 +199,6 @@ export default function LoginPage() {
               />
             </div>
 
-
-            {/* MOBILE-ONLY ACCOUNT NOTE */}
-
             <div className="mt-8 border-l-2 border-[#003B73]/15 pl-4 md:hidden">
               <p className="text-[8px] font-black tracking-[0.16em] text-[#003B73]/50">
                 DNGT ACCOUNT ACCESS
@@ -178,23 +211,17 @@ export default function LoginPage() {
 
           </div>
 
-
           {/* ========================================================
               LOGIN CARD
           ======================================================== */}
 
           <div className="relative">
 
-            {/* CARD LABEL */}
-
             <div className="absolute -top-3 right-5 z-10 rotate-[3deg] bg-[#F5E900] px-4 py-2 text-[8px] font-black tracking-[0.15em] text-[#003B73] shadow-[4px_4px_0_#003B73]">
               ACCOUNT ACCESS
             </div>
 
-
             <div className="border-2 border-[#003B73] bg-white p-6 shadow-[12px_12px_0_#003B73] md:p-9">
-
-              {/* HEADER */}
 
               <div className="mb-8">
 
@@ -214,9 +241,6 @@ export default function LoginPage() {
 
               </div>
 
-
-              {/* FORM */}
-
               <form
                 onSubmit={handleLogin}
                 className="space-y-5"
@@ -225,7 +249,6 @@ export default function LoginPage() {
                 {/* EMAIL */}
 
                 <div>
-
                   <label
                     htmlFor="email"
                     className="mb-2 block text-[8px] font-black tracking-[0.16em] text-[#003B73]/55"
@@ -239,11 +262,10 @@ export default function LoginPage() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@example.com"
+                    required
                     className="h-14 w-full border-2 border-[#003B73]/10 bg-[#F4F4F0] px-4 text-sm text-[#071A2F] outline-none transition placeholder:text-[#071A2F]/25 focus:border-[#003B73] focus:bg-white"
                   />
-
                 </div>
-
 
                 {/* PASSWORD */}
 
@@ -267,15 +289,17 @@ export default function LoginPage() {
 
                   </div>
 
-
                   <div className="relative">
 
                     <input
                       id="password"
                       name="password"
-                      type={showPassword ? "text" : "password"}
+                      type={
+                        showPassword ? "text" : "password"
+                      }
                       autoComplete="current-password"
                       placeholder="Enter your password"
+                      required
                       className="h-14 w-full border-2 border-[#003B73]/10 bg-[#F4F4F0] px-4 pr-12 text-sm text-[#071A2F] outline-none transition placeholder:text-[#071A2F]/25 focus:border-[#003B73] focus:bg-white"
                     />
 
@@ -302,15 +326,21 @@ export default function LoginPage() {
 
                 </div>
 
+                {/* SUCCESS / INFO */}
+
+                {message && (
+                  <div className="border-2 border-[#0057A8]/15 bg-[#0057A8]/5 px-4 py-3 text-[9px] font-black leading-5 tracking-[0.06em] text-[#0057A8]">
+                    {message}
+                  </div>
+                )}
 
                 {/* ERROR */}
 
                 {error && (
-                  <div className="border-2 border-red-500/20 bg-red-50 px-4 py-3 text-[9px] font-black tracking-[0.08em] text-red-600">
+                  <div className="border-2 border-red-500/20 bg-red-50 px-4 py-3 text-[9px] font-black leading-5 tracking-[0.06em] text-red-600">
                     {error}
                   </div>
                 )}
-
 
                 {/* LOGIN BUTTON */}
 
@@ -342,7 +372,6 @@ export default function LoginPage() {
 
               </form>
 
-
               {/* DIVIDER */}
 
               <div className="my-7 flex items-center gap-4">
@@ -356,7 +385,6 @@ export default function LoginPage() {
                 <div className="h-px flex-1 bg-[#003B73]/10" />
 
               </div>
-
 
               {/* SIGN UP */}
 
@@ -387,7 +415,6 @@ export default function LoginPage() {
 
               </div>
 
-
               {/* TERMS */}
 
               <p className="mt-7 text-center text-[8px] leading-4 text-[#071A2F]/30">
@@ -396,9 +423,6 @@ export default function LoginPage() {
               </p>
 
             </div>
-
-
-            {/* BOTTOM STICKER */}
 
             <div className="absolute -bottom-5 -left-4 rotate-[-4deg] bg-[#0057A8] px-4 py-3 text-[8px] font-black tracking-[0.14em] text-white shadow-[5px_5px_0_#F5E900]">
               INTERNET PEOPLE ONLY.

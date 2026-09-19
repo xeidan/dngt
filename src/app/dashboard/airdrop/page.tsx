@@ -140,7 +140,7 @@ export default function ReferralsPage() {
             <img
               src="/dngt-header-logo.png"
               alt="DNGT"
-              className="h-9 w-auto"
+              className="h-14 w-auto"
             />
           </Link>
 

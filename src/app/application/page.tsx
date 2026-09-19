@@ -764,12 +764,12 @@ export default function ApplicationPage() {
               className="flex items-center gap-2"
             >
 
-<StepIndicator
-  number={Number(number)}
-  label={String(label)}
-  active={step === Number(number)}
-  complete={step > Number(number)}
-/>
+          <StepIndicator
+            number={Number(number)}
+            label={String(label)}
+            active={Number(step) === Number(number)}
+            complete={Number(step) > Number(number)}
+          />
 
               {index < 4 && (
                 <ChevronRight
