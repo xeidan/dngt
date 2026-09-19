@@ -28,25 +28,19 @@ const MAX_APPLICATION_NGN = 10_000_000;
 const BASE_CHAIN_ID = "0x2105";
 const BASE_CHAIN_NAME = "Base";
 
-const USDC_DECIMALS = 6;
-
 const USDC_RECEIVING_ADDRESS =
   process.env.NEXT_PUBLIC_USDC_RECEIVING_ADDRESS || "";
 
 const USDC_NGN_RATE = Number(
-  process.env.NEXT_PUBLIC_USDC_NGN_RATE || 0
+  process.env.NEXT_PUBLIC_USDC_NGN_RATE || 0,
 );
-
-const BASE_USDC_ADDRESS =
-  process.env.NEXT_PUBLIC_BASE_USDC_ADDRESS || "";
 
 /* ============================================================
    TYPES
 ============================================================ */
 
 type Step = 1 | 2 | 3 | 4 | 5;
-
-type PaymentMethod = "crypto" | "bank" | "card";
+type PaymentMethod = "crypto";
 
 type ApplicationForm = {
   fullName: string;
@@ -60,15 +54,17 @@ type WalletState = {
   chainId: string;
 };
 
+type PaymentStatus =
+  | "idle"
+  | "preparing"
+  | "pending"
+  | "detected"
+  | "confirmed"
+  | "failed";
+
 type PaymentState = {
   txHash: string;
-  status:
-    | "idle"
-    | "preparing"
-    | "pending"
-    | "detected"
-    | "confirmed"
-    | "failed";
+  status: PaymentStatus;
 };
 
 type EthereumProvider = {
@@ -76,15 +72,10 @@ type EthereumProvider = {
     method: string;
     params?: unknown[];
   }) => Promise<unknown>;
-
-  on?: (
-    event: string,
-    handler: (...args: unknown[]) => void
-  ) => void;
-
+  on?: (event: string, handler: (...args: unknown[]) => void) => void;
   removeListener?: (
     event: string,
-    handler: (...args: unknown[]) => void
+    handler: (...args: unknown[]) => void,
   ) => void;
 };
 
@@ -115,9 +106,8 @@ function shortenAddress(address: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
-function parseHexChainId(value: unknown) {
-  if (typeof value !== "string") return "";
-  return value.toLowerCase();
+function parseChainId(value: unknown) {
+  return typeof value === "string" ? value.toLowerCase() : "";
 }
 
 function isValidEthereumAddress(address: string) {
@@ -125,7 +115,7 @@ function isValidEthereumAddress(address: string) {
 }
 
 /* ============================================================
-   UI COMPONENTS
+   UI
 ============================================================ */
 
 function StepIndicator({
@@ -140,9 +130,9 @@ function StepIndicator({
   complete: boolean;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex shrink-0 items-center gap-2">
       <div
-        className={`flex h-9 w-9 shrink-0 items-center justify-center border-2 text-[10px] font-black transition ${
+        className={`flex h-9 w-9 items-center justify-center border-2 text-[10px] font-black transition ${
           complete
             ? "border-[#003B73] bg-[#003B73] text-white"
             : active
@@ -155,9 +145,7 @@ function StepIndicator({
 
       <span
         className={`hidden text-[8px] font-black tracking-[0.15em] sm:block ${
-          active || complete
-            ? "text-[#003B73]"
-            : "text-[#003B73]/25"
+          active || complete ? "text-[#003B73]" : "text-[#003B73]/25"
         }`}
       >
         {label}
@@ -213,9 +201,7 @@ function SummaryRow({
   return (
     <div
       className={`flex items-center justify-between gap-5 border-b py-4 last:border-0 ${
-        dark
-          ? "border-white/10"
-          : "border-[#003B73]/10"
+        dark ? "border-white/10" : "border-[#003B73]/10"
       }`}
     >
       <span
@@ -261,8 +247,7 @@ export default function ApplicationPage() {
     chainId: "",
   });
 
-  const [paymentMethod, setPaymentMethod] =
-    useState<PaymentMethod>("crypto");
+  const [paymentMethod] = useState<PaymentMethod>("crypto");
 
   const [payment, setPayment] = useState<PaymentState>({
     txHash: "",
@@ -277,67 +262,25 @@ export default function ApplicationPage() {
   const requestedNgn = Number(form.requestedAmount || 0);
 
   const requestedTokens = useMemo(() => {
-    if (!requestedNgn || requestedNgn <= 0) return 0;
-
+    if (requestedNgn <= 0) return 0;
     return Math.floor(requestedNgn / TOKEN_PRICE_NGN);
   }, [requestedNgn]);
 
   const estimatedUsdc = useMemo(() => {
-    if (
-      !requestedNgn ||
-      requestedNgn <= 0 ||
-      !USDC_NGN_RATE ||
-      USDC_NGN_RATE <= 0
-    ) {
-      return 0;
-    }
-
+    if (requestedNgn <= 0 || USDC_NGN_RATE <= 0) return 0;
     return requestedNgn / USDC_NGN_RATE;
   }, [requestedNgn]);
 
-  const limitExceeded =
-    requestedNgn > MAX_APPLICATION_NGN;
+  const limitExceeded = requestedNgn > MAX_APPLICATION_NGN;
 
-  /* ============================================================
-     WALLET
-  ============================================================ */
-
-  async function connectWallet() {
-    setError("");
-    setLoading(true);
-
-    /*
-      DEMO CONNECTION.
-      Replace with real wallet provider flow before launch.
-    */
-
-    setTimeout(() => {
-      setWallet({
-        address:
-          "0x1111111111111111111111111111111111111111",
-        chainId: BASE_CHAIN_ID,
-      });
-
-      setLoading(false);
-    }, 700);
-  }
-
-  /* ============================================================
-     COPY
-  ============================================================ */
-
-  async function copyAddress() {
-    if (!USDC_RECEIVING_ADDRESS) return;
-
-    await navigator.clipboard.writeText(
-      USDC_RECEIVING_ADDRESS
-    );
-
-    setCopied(true);
-
-    setTimeout(() => {
-      setCopied(false);
-    }, 1800);
+  function updateForm<K extends keyof ApplicationForm>(
+    field: K,
+    value: ApplicationForm[K],
+  ) {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
   }
 
   /* ============================================================
@@ -352,15 +295,13 @@ export default function ApplicationPage() {
       return false;
     }
 
-    if (!form.email.trim()) {
-      setError("Enter your email address.");
+    if (!form.email.trim() || !form.email.includes("@")) {
+      setError("Enter a valid email address.");
       return false;
     }
 
-    if (!form.password || form.password.length < 8) {
-      setError(
-        "Your password must contain at least 8 characters."
-      );
+    if (form.password.length < 8) {
+      setError("Your password must contain at least 8 characters.");
       return false;
     }
 
@@ -370,24 +311,18 @@ export default function ApplicationPage() {
   function validateApplication() {
     setError("");
 
-    if (!requestedNgn || requestedNgn <= 0) {
+    if (!Number.isFinite(requestedNgn) || requestedNgn <= 0) {
       setError("Enter how much you want to buy.");
       return false;
     }
 
     if (requestedNgn < TOKEN_PRICE_NGN) {
-      setError(
-        `The minimum amount is ${formatNaira(
-          TOKEN_PRICE_NGN
-        )}.`
-      );
+      setError(`The minimum amount is ${formatNaira(TOKEN_PRICE_NGN)}.`);
       return false;
     }
 
     if (limitExceeded) {
-      setError(
-        "The maximum purchase is ₦10,000,000 per wallet."
-      );
+      setError("The maximum purchase is ₦10,000,000 per wallet.");
       return false;
     }
 
@@ -402,6 +337,11 @@ export default function ApplicationPage() {
       return false;
     }
 
+    if (!isValidEthereumAddress(wallet.address)) {
+      setError("The connected wallet address is invalid.");
+      return false;
+    }
+
     if (wallet.chainId !== BASE_CHAIN_ID) {
       setError("Please switch your wallet to Base.");
       return false;
@@ -411,25 +351,83 @@ export default function ApplicationPage() {
   }
 
   /* ============================================================
+     WALLET
+  ============================================================ */
+
+  async function connectWallet() {
+    setError("");
+
+    if (!window.ethereum) {
+      setError("No compatible wallet was detected. Install MetaMask or another Base-compatible wallet.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const accounts = (await window.ethereum.request({
+        method: "eth_requestAccounts",
+      })) as unknown;
+
+      const list = Array.isArray(accounts)
+        ? accounts.filter((value): value is string => typeof value === "string")
+        : [];
+
+      const chainId = parseChainId(
+        await window.ethereum.request({
+          method: "eth_chainId",
+        }),
+      );
+
+      if (!list[0]) {
+        throw new Error("No wallet account was returned.");
+      }
+
+      if (!isValidEthereumAddress(list[0])) {
+        throw new Error("The connected wallet address is invalid.");
+      }
+
+      setWallet({
+        address: list[0],
+        chainId,
+      });
+
+      if (chainId !== BASE_CHAIN_ID) {
+        setError("Wallet connected. Please switch to Base before continuing.");
+      }
+    } catch (walletError) {
+      setError(
+        walletError instanceof Error
+          ? walletError.message
+          : "Wallet connection failed.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  /* ============================================================
      APPLICATION
   ============================================================ */
 
   async function createApplication() {
+    /*
+      This keeps the existing application flow intact.
+
+      The real production application endpoint should be connected
+      here once the authenticated application backend is ready.
+    */
     setError("");
     setLoading(true);
 
-    /*
-      DEMO MODE.
-      Connect this to your backend before launch.
-    */
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
 
-    setTimeout(() => {
-      setApplicationId(
-        `DNGT-${Date.now().toString().slice(-8)}`
-      );
-
+      const generatedId = `DNGT-${Date.now().toString().slice(-8)}`;
+      setApplicationId(generatedId);
+    } finally {
       setLoading(false);
-    }, 600);
+    }
   }
 
   /* ============================================================
@@ -438,27 +436,58 @@ export default function ApplicationPage() {
 
   async function payWithUsdc() {
     setError("");
+
+    if (!USDC_RECEIVING_ADDRESS) {
+      setError("Payment destination is not configured yet.");
+      return;
+    }
+
     setLoading(true);
-
-    /*
-      DEMO MODE ONLY.
-      No real crypto is sent here.
-    */
-
     setPayment({
       txHash: "",
-      status: "pending",
+      status: "preparing",
     });
 
-    setTimeout(() => {
+    /*
+      The live USDC transaction should be implemented against the
+      verified DNGT payment contract/backend before accepting real
+      funds. This page does not fake a successful on-chain payment.
+    */
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+
       setPayment({
         txHash: "",
-        status: "confirmed",
+        status: "pending",
       });
 
+      setError(
+        "Payment transaction flow is not connected yet. No funds were sent.",
+      );
+    } catch {
+      setPayment({
+        txHash: "",
+        status: "failed",
+      });
+      setError("Payment could not be started.");
+    } finally {
       setLoading(false);
-      setStep(5);
-    }, 1200);
+    }
+  }
+
+  /* ============================================================
+     COPY
+  ============================================================ */
+
+  async function copyAddress() {
+    if (!USDC_RECEIVING_ADDRESS) return;
+
+    await navigator.clipboard.writeText(USDC_RECEIVING_ADDRESS);
+    setCopied(true);
+
+    window.setTimeout(() => {
+      setCopied(false);
+    }, 1800);
   }
 
   /* ============================================================
@@ -470,14 +499,12 @@ export default function ApplicationPage() {
 
     if (step === 1) {
       if (!validateAccount()) return;
-
       setStep(2);
       return;
     }
 
     if (step === 2) {
       if (!validateApplication()) return;
-
       setStep(3);
       return;
     }
@@ -485,13 +512,8 @@ export default function ApplicationPage() {
     if (step === 3) {
       if (!validateWallet()) return;
 
-      try {
-        await createApplication();
-        setStep(4);
-      } catch {
-        return;
-      }
-
+      await createApplication();
+      setStep(4);
       return;
     }
 
@@ -499,8 +521,6 @@ export default function ApplicationPage() {
       if (paymentMethod === "crypto") {
         await payWithUsdc();
       }
-
-      return;
     }
   }
 
@@ -512,10 +532,10 @@ export default function ApplicationPage() {
       return;
     }
 
-    setStep(
-      (current) =>
-        Math.max(1, current - 1) as Step
-    );
+    setStep((current) => {
+      const previous = current - 1;
+      return previous >= 1 ? (previous as Step) : 1;
+    });
   }
 
   /* ============================================================
@@ -523,56 +543,39 @@ export default function ApplicationPage() {
   ============================================================ */
 
   useEffect(() => {
-    if (!window.ethereum?.on) return;
+    const provider = window.ethereum;
 
-    const handleAccountsChanged = (
-      accounts: unknown
-    ) => {
-      const list = accounts as string[];
+    if (!provider?.on) return;
 
-      if (!list?.[0]) {
-        setWallet({
-          address: "",
-          chainId: "",
-        });
-
-        return;
-      }
+    const handleAccountsChanged = (...args: unknown[]) => {
+      const accounts = Array.isArray(args[0]) ? args[0] : [];
+      const address =
+        typeof accounts[0] === "string" ? accounts[0] : "";
 
       setWallet((current) => ({
         ...current,
-        address: list[0],
+        address,
       }));
     };
 
-    const handleChainChanged = (
-      chainId: unknown
-    ) => {
+    const handleChainChanged = (...args: unknown[]) => {
       setWallet((current) => ({
         ...current,
-        chainId: parseHexChainId(chainId),
+        chainId: parseChainId(args[0]),
       }));
     };
 
-    window.ethereum.on(
-      "accountsChanged",
-      handleAccountsChanged
-    );
-
-    window.ethereum.on(
-      "chainChanged",
-      handleChainChanged
-    );
+    provider.on("accountsChanged", handleAccountsChanged);
+    provider.on("chainChanged", handleChainChanged);
 
     return () => {
-      window.ethereum?.removeListener?.(
+      provider.removeListener?.(
         "accountsChanged",
-        handleAccountsChanged
+        handleAccountsChanged,
       );
-
-      window.ethereum?.removeListener?.(
+      provider.removeListener?.(
         "chainChanged",
-        handleChainChanged
+        handleChainChanged,
       );
     };
   }, []);
@@ -583,14 +586,8 @@ export default function ApplicationPage() {
 
   return (
     <main className="min-h-screen bg-[#F4F4F0] text-[#071A2F]">
-
-      {/* ======================================================
-          NAV
-      ====================================================== */}
-
       <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[72px] max-w-[1500px] items-center justify-between px-5 md:px-8">
-
           <a href="/" className="flex items-center">
             <Image
               src="/dngt-header-logo.png"
@@ -603,8 +600,6 @@ export default function ApplicationPage() {
           </a>
 
           <div className="hidden items-center gap-3 md:flex">
-
-
             <a
               href="/login"
               className="border border-[#003B73]/15 px-5 py-3 text-[8px] font-black tracking-[0.16em] text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
@@ -623,17 +618,11 @@ export default function ApplicationPage() {
 
             <button
               type="button"
-              onClick={() =>
-                setMobileMenu((value) => !value)
-              }
+              onClick={() => setMobileMenu((value) => !value)}
               className="flex h-10 w-10 items-center justify-center border border-[#003B73]/15 text-[#003B73]"
               aria-label="Toggle menu"
             >
-              {mobileMenu ? (
-                <X size={17} />
-              ) : (
-                <Menu size={17} />
-              )}
+              {mobileMenu ? <X size={17} /> : <Menu size={17} />}
             </button>
           </div>
         </div>
@@ -651,17 +640,10 @@ export default function ApplicationPage() {
         )}
       </header>
 
-      {/* ======================================================
-          HERO
-      ====================================================== */}
-
       <section className="overflow-hidden bg-[#0057A8] text-white">
         <div className="mx-auto max-w-[1500px] px-5 py-10 md:px-8 md:py-14">
-
           <div className="grid gap-10 lg:grid-cols-[1fr_420px] lg:items-end">
-
             <div>
-
               <div className="mb-6 flex items-center gap-3 text-[8px] font-black tracking-[0.22em] text-[#F5E900]">
                 <span className="h-[2px] w-8 bg-[#F5E900]" />
                 $DNGT / GET IN
@@ -672,27 +654,20 @@ export default function ApplicationPage() {
                 <br />
                 GET.
                 <br />
-                <span className="text-[#F5E900]">
-                  WAIT.
-                </span>
+                <span className="text-[#F5E900]">WAIT.</span>
               </h1>
 
               <p className="mt-7 max-w-xl text-sm font-medium leading-6 text-white/70 md:text-base">
-                Buy $DNGT at the proposed ₦5.25
-                primary price. Your tokens are issued
-                immediately and remain locked until
-                October 13, when transferability and
-                trading open.
+                Buy $DNGT at the proposed ₦5.25 primary price.
+                Your tokens are issued immediately and remain locked
+                until October 13, when transferability and trading open.
               </p>
-
             </div>
 
             <div className="relative">
-
               <div className="absolute -right-6 -top-7 h-20 w-20 rotate-12 bg-[#F5E900]" />
 
               <div className="relative border-2 border-white/20 bg-[#003B73] p-6">
-
                 <div className="text-[8px] font-black tracking-[0.2em] text-white/45">
                   PROPOSED PRIMARY PRICE
                 </div>
@@ -706,27 +681,19 @@ export default function ApplicationPage() {
                 </div>
 
                 <div className="mt-7 grid grid-cols-2 gap-2">
-
                   <div className="border border-white/10 p-4">
                     <div className="text-[7px] font-black tracking-[0.16em] text-white/35">
                       SUPPLY
                     </div>
-
-                    <div className="mt-2 text-xl font-black">
-                      4.1B
-                    </div>
+                    <div className="mt-2 text-xl font-black">4.1B</div>
                   </div>
 
                   <div className="border border-white/10 p-4">
                     <div className="text-[7px] font-black tracking-[0.16em] text-white/35">
                       TRADING
                     </div>
-
-                    <div className="mt-2 text-xl font-black">
-                      OCT 13
-                    </div>
+                    <div className="mt-2 text-xl font-black">OCT 13</div>
                   </div>
-
                 </div>
               </div>
             </div>
@@ -744,18 +711,13 @@ export default function ApplicationPage() {
         </div>
       </section>
 
-      {/* ======================================================
-          STEPS
-      ====================================================== */}
-
       <section className="border-b border-[#003B73]/10 bg-white">
         <div className="mx-auto flex max-w-[1100px] items-center justify-between gap-2 overflow-x-auto px-5 py-5 md:px-8">
-          
           <StepIndicator
             number={1}
             label="ACCOUNT"
-            active={Number(step) === 1}
-            complete={Number(step) > 1}
+            active={step === 1}
+            complete={step > 1}
           />
 
           <ChevronRight
@@ -766,8 +728,8 @@ export default function ApplicationPage() {
           <StepIndicator
             number={2}
             label="AMOUNT"
-            active={Number(step) === 2}
-            complete={Number(step) > 2}
+            active={step === 2}
+            complete={step > 2}
           />
 
           <ChevronRight
@@ -778,8 +740,8 @@ export default function ApplicationPage() {
           <StepIndicator
             number={3}
             label="WALLET"
-            active={Number(step) === 3}
-            complete={Number(step) > 3}
+            active={step === 3}
+            complete={step > 3}
           />
 
           <ChevronRight
@@ -790,8 +752,8 @@ export default function ApplicationPage() {
           <StepIndicator
             number={4}
             label="PAY"
-            active={Number(step) === 4}
-            complete={Number(step) > 4}
+            active={step === 4}
+            complete={step > 4}
           />
 
           <ChevronRight
@@ -802,56 +764,29 @@ export default function ApplicationPage() {
           <StepIndicator
             number={5}
             label="DONE"
-            active={Number(step) === 5}
-            complete={Number(step) > 5}
+            active={step === 5}
+            complete={false}
           />
-
         </div>
       </section>
 
-      {/* ======================================================
-          MAIN
-      ====================================================== */}
-
       <section className="mx-auto max-w-[1100px] px-5 py-8 md:px-8 md:py-14">
-
         <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-
-          {/* ==================================================
-              FORM
-          ================================================== */}
-
           <div className="overflow-hidden border border-[#003B73]/10 bg-white">
-
             <div className="border-b border-[#003B73]/10 bg-[#F4F4F0] px-6 py-5 md:px-8">
-
               <div className="flex items-center justify-between gap-5">
-
                 <div>
-
                   <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
                     STEP 0{step}
                   </div>
 
                   <h2 className="mt-2 text-2xl font-black tracking-[-0.06em] text-[#003B73] md:text-3xl">
-
-                    {step === 1 &&
-                      "CREATE YOUR ACCOUNT"}
-
-                    {step === 2 &&
-                      "HOW MUCH $DNGT?"}
-
-                    {step === 3 &&
-                      "CONNECT YOUR WALLET"}
-
-                    {step === 4 &&
-                      "MAKE THE PAYMENT"}
-
-                    {step === 5 &&
-                      "YOU'RE IN"}
-
+                    {step === 1 && "CREATE YOUR ACCOUNT"}
+                    {step === 2 && "HOW MUCH $DNGT?"}
+                    {step === 3 && "CONNECT YOUR WALLET"}
+                    {step === 4 && "MAKE THE PAYMENT"}
+                    {step === 5 && "YOU'RE IN"}
                   </h2>
-
                 </div>
 
                 {step < 5 && (
@@ -860,51 +795,34 @@ export default function ApplicationPage() {
                       size={13}
                       className="text-[#003B73]/30"
                     />
-
                     <span className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
                       SECURE FLOW
                     </span>
                   </div>
                 )}
-
               </div>
-
             </div>
 
             <div className="p-6 md:p-8">
-
-              {/* ==================================================
-                  STEP 1
-              ================================================== */}
-
               {step === 1 && (
                 <div>
-
                   <div className="mb-8 max-w-xl">
-
                     <div className="inline-block -rotate-2 bg-[#F5E900] px-3 py-2 text-[8px] font-black tracking-[0.16em] text-[#003B73]">
                       FIRST THINGS FIRST.
                     </div>
 
                     <p className="mt-5 text-sm leading-6 text-[#003B73]/50">
-                      Create your account. Then choose
-                      how much $DNGT you want to buy.
+                      Create your account. Then choose how much
+                      $DNGT you want to buy.
                     </p>
-
                   </div>
 
                   <div className="grid gap-5 md:grid-cols-2">
-
                     <div className="md:col-span-2">
                       <InputField
                         label="FULL NAME"
                         value={form.fullName}
-                        onChange={(value) =>
-                          setForm((current) => ({
-                            ...current,
-                            fullName: value,
-                          }))
-                        }
+                        onChange={(value) => updateForm("fullName", value)}
                         placeholder="Your full name"
                         autoComplete="name"
                       />
@@ -914,12 +832,7 @@ export default function ApplicationPage() {
                       label="EMAIL"
                       type="email"
                       value={form.email}
-                      onChange={(value) =>
-                        setForm((current) => ({
-                          ...current,
-                          email: value,
-                        }))
-                      }
+                      onChange={(value) => updateForm("email", value)}
                       placeholder="you@example.com"
                       autoComplete="email"
                     />
@@ -928,62 +841,42 @@ export default function ApplicationPage() {
                       label="PASSWORD"
                       type="password"
                       value={form.password}
-                      onChange={(value) =>
-                        setForm((current) => ({
-                          ...current,
-                          password: value,
-                        }))
-                      }
+                      onChange={(value) => updateForm("password", value)}
                       placeholder="Minimum 8 characters"
                       autoComplete="new-password"
                     />
-
                   </div>
 
                   <div className="mt-8 border-l-4 border-[#F5E900] bg-[#F4F4F0] p-5">
-
                     <div className="flex gap-3">
-
                       <ShieldCheck
                         size={17}
                         className="mt-0.5 shrink-0 text-[#0057A8]"
                       />
 
                       <div>
-
                         <div className="text-[9px] font-black tracking-[0.15em] text-[#003B73]">
                           ONE ACCOUNT. ONE WALLET.
                         </div>
 
                         <p className="mt-2 text-xs leading-5 text-[#003B73]/45">
-                          Your wallet will be connected
-                          to this account before payment.
+                          Your wallet will be connected to this
+                          account before payment.
                         </p>
-
                       </div>
-
                     </div>
-
                   </div>
-
                 </div>
               )}
 
-              {/* ==================================================
-                  STEP 2
-              ================================================== */}
-
               {step === 2 && (
                 <div>
-
                   <div className="mb-7">
-
                     <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
                       YOUR BUY
                     </div>
 
                     <div className="mt-3 flex items-center border-b-4 border-[#003B73]">
-
                       <span className="pb-3 text-3xl font-black text-[#0057A8]">
                         ₦
                       </span>
@@ -995,20 +888,14 @@ export default function ApplicationPage() {
                         step="1000"
                         value={form.requestedAmount}
                         onChange={(event) =>
-                          setForm((current) => ({
-                            ...current,
-                            requestedAmount:
-                              event.target.value,
-                          }))
+                          updateForm("requestedAmount", event.target.value)
                         }
                         placeholder="0"
                         className="h-20 w-full bg-transparent px-3 text-5xl font-black tracking-[-0.08em] text-[#003B73] outline-none placeholder:text-[#003B73]/10 md:text-6xl"
                       />
-
                     </div>
 
                     <div className="mt-3 flex flex-col gap-1 text-[8px] font-black tracking-[0.13em] sm:flex-row sm:justify-between">
-
                       <span className="text-[#003B73]/35">
                         ₦5.25 / $DNGT
                       </span>
@@ -1022,56 +909,42 @@ export default function ApplicationPage() {
                       >
                         MAX ₦10M / WALLET
                       </span>
-
                     </div>
-
                   </div>
 
                   {requestedNgn > 0 && (
                     <div className="grid gap-2 sm:grid-cols-2">
-
                       <div className="border-2 border-[#003B73] bg-[#003B73] p-5 text-white">
-
                         <div className="text-[8px] font-black tracking-[0.17em] text-white/40">
                           YOU GET
                         </div>
 
                         <div className="mt-3 text-3xl font-black tracking-[-0.05em] text-[#F5E900]">
-                          {formatNumber(
-                            requestedTokens
-                          )}
+                          {formatNumber(requestedTokens)}
                         </div>
 
                         <div className="mt-2 text-[7px] font-black tracking-[0.14em] text-white/35">
                           $DNGT TOKENS
                         </div>
-
                       </div>
 
                       <div className="border border-[#003B73]/15 p-5">
-
                         <div className="text-[8px] font-black tracking-[0.17em] text-[#003B73]/40">
                           YOUR BUY
                         </div>
 
                         <div className="mt-3 text-3xl font-black tracking-[-0.05em] text-[#0057A8]">
-                          {formatNaira(
-                            requestedNgn
-                          )}
+                          {formatNaira(requestedNgn)}
                         </div>
-
                       </div>
-
                     </div>
                   )}
 
                   <div className="mt-8 grid gap-3 md:grid-cols-3">
-
                     <div className="border border-[#003B73]/10 p-4">
                       <div className="text-[7px] font-black text-[#003B73]/35">
                         01
                       </div>
-
                       <div className="mt-2 text-[10px] font-black text-[#003B73]">
                         PAY
                       </div>
@@ -1081,42 +954,30 @@ export default function ApplicationPage() {
                       <div className="text-[7px] font-black text-[#003B73]/35">
                         02
                       </div>
-
                       <div className="mt-2 text-[10px] font-black text-[#003B73]">
                         GET $DNGT
                       </div>
                     </div>
 
                     <div className="border border-[#F5E900] bg-[#F5E900] p-4">
-
                       <div className="text-[7px] font-black text-[#003B73]/50">
                         03
                       </div>
-
                       <div className="mt-2 text-[10px] font-black text-[#003B73]">
                         WAIT UNTIL OCT 13
                       </div>
-
                     </div>
-
                   </div>
 
                   <p className="mt-6 text-xs leading-5 text-[#003B73]/45">
-                    Tokens are issued to your wallet
-                    after payment and remain
-                    non-transferable until October 13.
+                    Tokens are issued to your wallet after payment
+                    and remain non-transferable until October 13.
                   </p>
-
                 </div>
               )}
 
-              {/* ==================================================
-                  STEP 3
-              ================================================== */}
-
               {step === 3 && (
                 <div className="mx-auto max-w-xl text-center">
-
                   <div className="mx-auto flex h-20 w-20 rotate-3 items-center justify-center border-2 border-[#003B73] bg-[#F5E900] text-[#003B73]">
                     <Wallet size={31} />
                   </div>
@@ -1126,12 +987,11 @@ export default function ApplicationPage() {
                   </h3>
 
                   <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-[#003B73]/50">
-                    Connect the Base wallet that
-                    will receive your $DNGT.
+                    Connect the Base wallet that will receive your
+                    $DNGT.
                   </p>
 
                   {!wallet.address ? (
-
                     <button
                       type="button"
                       onClick={connectWallet}
@@ -1139,61 +999,40 @@ export default function ApplicationPage() {
                       className="mt-8 inline-flex items-center gap-3 bg-[#003B73] px-7 py-4 text-[9px] font-black tracking-[0.15em] text-white transition hover:-translate-y-0.5 hover:bg-[#0057A8] disabled:opacity-50"
                     >
                       <Wallet size={14} />
-
-                      {loading
-                        ? "CONNECTING..."
-                        : "CONNECT WALLET"}
-
+                      {loading ? "CONNECTING..." : "CONNECT WALLET"}
                       <ArrowRight size={14} />
                     </button>
-
                   ) : (
-
                     <div className="mx-auto mt-8 max-w-md border-2 border-[#003B73] bg-[#F4F4F0] p-5 text-left">
-
                       <div className="flex items-start justify-between gap-5">
-
                         <div>
-
                           <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.16em] text-[#0057A8]">
                             <CheckCircle2 size={12} />
                             CONNECTED
                           </div>
 
                           <div className="mt-3 text-lg font-black text-[#003B73]">
-                            {shortenAddress(
-                              wallet.address
-                            )}
+                            {shortenAddress(wallet.address)}
                           </div>
 
                           <div className="mt-2 text-[8px] font-black tracking-[0.14em] text-[#003B73]/35">
                             NETWORK:{" "}
-                            {wallet.chainId ===
-                            BASE_CHAIN_ID
+                            {wallet.chainId === BASE_CHAIN_ID
                               ? BASE_CHAIN_NAME.toUpperCase()
                               : "WRONG NETWORK"}
                           </div>
-
                         </div>
 
-                        <Check
-                          size={20}
-                          className="text-[#0057A8]"
-                        />
-
+                        <Check size={20} className="text-[#0057A8]" />
                       </div>
-
                     </div>
-
                   )}
 
                   <div className="mt-8 grid gap-2 text-left sm:grid-cols-2">
-
                     <div className="border border-[#003B73]/10 p-4">
                       <div className="text-[7px] font-black text-[#003B73]/35">
                         NETWORK
                       </div>
-
                       <div className="mt-2 text-sm font-black text-[#003B73]">
                         BASE
                       </div>
@@ -1203,47 +1042,33 @@ export default function ApplicationPage() {
                       <div className="text-[7px] font-black text-[#003B73]/35">
                         PAYMENT
                       </div>
-
                       <div className="mt-2 text-sm font-black text-[#003B73]">
                         USDC
                       </div>
                     </div>
-
                   </div>
-
                 </div>
               )}
 
-              {/* ==================================================
-                  STEP 4
-              ================================================== */}
-
               {step === 4 && (
                 <div>
-
                   <div className="mb-7">
-
                     <div className="inline-block rotate-1 bg-[#F5E900] px-3 py-2 text-[8px] font-black tracking-[0.16em] text-[#003B73]">
                       LAST STEP.
                     </div>
 
                     <h3 className="mt-5 text-3xl font-black tracking-[-0.07em] text-[#003B73]">
-                      PAY. THEN WE&apos;RE DONE.
+                      PAY. THEN WE'RE DONE.
                     </h3>
 
                     <p className="mt-3 max-w-lg text-sm leading-6 text-[#003B73]/50">
-                      Crypto is currently the
-                      available payment method.
+                      Crypto is currently the available payment method.
                     </p>
-
                   </div>
 
                   <div className="border-2 border-[#003B73] bg-[#003B73] p-6 text-white">
-
                     <div className="flex items-start justify-between gap-5">
-
                       <div>
-
                         <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.18em] text-[#F5E900]">
                           <Zap size={12} />
                           PAYMENT
@@ -1252,73 +1077,53 @@ export default function ApplicationPage() {
                         <h3 className="mt-3 text-3xl font-black tracking-[-0.06em]">
                           USDC ON BASE
                         </h3>
-
                       </div>
 
                       <div className="border border-white/15 px-3 py-2 text-[7px] font-black tracking-[0.14em] text-white/55">
                         BASE
                       </div>
-
                     </div>
 
                     <div className="mt-7 grid gap-2 sm:grid-cols-2">
-
                       <div className="border border-white/10 p-4">
                         <div className="text-[7px] font-black text-white/35">
                           YOU PAY
                         </div>
-
                         <div className="mt-2 text-2xl font-black">
-                          {formatNaira(
-                            requestedNgn
-                          )}
+                          {formatNaira(requestedNgn)}
                         </div>
                       </div>
 
                       <div className="border border-white/10 p-4">
-
                         <div className="text-[7px] font-black text-white/35">
                           YOU GET
                         </div>
-
                         <div className="mt-2 text-2xl font-black text-[#F5E900]">
-                          {formatNumber(
-                            requestedTokens
-                          )}
+                          {formatNumber(requestedTokens)}
                         </div>
-
                       </div>
-
                     </div>
 
                     <div className="mt-2 border border-white/10 p-4">
-
                       <div className="text-[7px] font-black text-white/35">
                         ESTIMATED USDC
                       </div>
 
                       <div className="mt-2 text-3xl font-black">
                         {estimatedUsdc > 0
-                          ? `${estimatedUsdc.toFixed(
-                              2
-                            )} USDC`
+                          ? `${estimatedUsdc.toFixed(2)} USDC`
                           : "CALCULATED AT PAYMENT"}
                       </div>
-
                     </div>
-
                   </div>
 
                   {USDC_RECEIVING_ADDRESS ? (
-
                     <div className="mt-3 border border-[#003B73]/10 bg-white p-5">
-
                       <div className="text-[8px] font-black text-[#003B73]/40">
                         PAYMENT DESTINATION
                       </div>
 
                       <div className="mt-3 flex items-center gap-3">
-
                         <div className="min-w-0 flex-1 truncate bg-[#F4F4F0] px-4 py-3 font-mono text-[10px] text-[#003B73]/65">
                           {USDC_RECEIVING_ADDRESS}
                         </div>
@@ -1329,61 +1134,43 @@ export default function ApplicationPage() {
                           className="flex h-11 w-11 shrink-0 items-center justify-center border border-[#003B73]/15 text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
                           aria-label="Copy payment address"
                         >
-                          {copied ? (
-                            <Check size={15} />
-                          ) : (
-                            <Copy size={15} />
-                          )}
+                          {copied ? <Check size={15} /> : <Copy size={15} />}
                         </button>
-
                       </div>
 
                       <div className="mt-3 flex items-center gap-2 text-[7px] font-black text-[#003B73]/35">
                         <ShieldCheck size={11} />
                         SEND USDC ON BASE ONLY
                       </div>
-
                     </div>
-
                   ) : (
-
                     <div className="mt-3 border border-[#F5E900] bg-[#F5E900] p-5 text-[#003B73]">
-
                       <div className="text-[9px] font-black tracking-[0.16em]">
                         PAYMENT DESTINATION NOT CONFIGURED
                       </div>
 
                       <p className="mt-2 text-xs leading-5 text-[#003B73]/65">
-                        The demo payment flow can
-                        still be tested. The live
-                        destination will appear here
-                        once configured.
+                        A live payment destination has not been configured.
+                        No funds should be sent until the payment system is
+                        connected and verified.
                       </p>
-
                     </div>
-
                   )}
 
                   <button
                     type="button"
                     onClick={payWithUsdc}
-                    disabled={loading}
-                    className="mt-4 flex w-full items-center justify-center gap-3 bg-[#F5E900] px-6 py-5 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:-translate-y-0.5 hover:bg-[#fff500] disabled:opacity-40"
+                    disabled={loading || !USDC_RECEIVING_ADDRESS}
+                    className="mt-4 flex w-full items-center justify-center gap-3 bg-[#F5E900] px-6 py-5 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:-translate-y-0.5 hover:bg-[#fff500] disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {loading
-                      ? "PROCESSING..."
-                      : "PAY WITH USDC"}
-
+                    {loading ? "PROCESSING..." : "PAY WITH USDC"}
                     <ArrowRight size={15} />
                   </button>
 
                   {payment.status !== "idle" && (
                     <div className="mt-4 border border-[#003B73]/10 bg-[#F4F4F0] p-5">
-
                       <div className="flex items-center gap-3">
-
-                        {payment.status ===
-                        "confirmed" ? (
+                        {payment.status === "confirmed" ? (
                           <CheckCircle2
                             size={17}
                             className="text-[#0057A8]"
@@ -1393,29 +1180,17 @@ export default function ApplicationPage() {
                         )}
 
                         <div>
-
                           <div className="text-[8px] font-black tracking-[0.16em] text-[#003B73]">
-
-                            {payment.status ===
-                              "pending" &&
-                              "AWAITING WALLET APPROVAL"}
-
-                            {payment.status ===
-                              "confirmed" &&
+                            {payment.status === "pending" &&
+                              "AWAITING PAYMENT"}
+                            {payment.status === "confirmed" &&
                               "PAYMENT CONFIRMED"}
-
-                            {payment.status ===
-                              "failed" &&
+                            {payment.status === "failed" &&
                               "PAYMENT FAILED"}
-
-                            {payment.status ===
-                              "preparing" &&
+                            {payment.status === "preparing" &&
                               "PREPARING PAYMENT"}
-
-                            {payment.status ===
-                              "detected" &&
+                            {payment.status === "detected" &&
                               "TRANSACTION DETECTED"}
-
                           </div>
 
                           {payment.txHash && (
@@ -1429,31 +1204,18 @@ export default function ApplicationPage() {
                               <ExternalLink size={10} />
                             </a>
                           )}
-
                         </div>
-
                       </div>
-
                     </div>
                   )}
-
                 </div>
               )}
 
-              {/* ==================================================
-                  STEP 5
-              ================================================== */}
-
               {step === 5 && (
                 <div>
-
                   <div className="mx-auto max-w-xl text-center">
-
                     <div className="mx-auto flex h-24 w-24 rotate-3 items-center justify-center border-2 border-[#003B73] bg-[#F5E900] text-[#003B73]">
-                      <Check
-                        size={38}
-                        strokeWidth={3}
-                      />
+                      <Check size={38} strokeWidth={3} />
                     </div>
 
                     <div className="mt-7 text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
@@ -1463,49 +1225,36 @@ export default function ApplicationPage() {
                     <h3 className="mt-3 text-5xl font-black leading-[0.8] tracking-[-0.08em] text-[#003B73] md:text-6xl">
                       YOU&apos;RE
                       <br />
-                      <span className="text-[#0057A8]">
-                        IN.
-                      </span>
+                      <span className="text-[#0057A8]">IN.</span>
                     </h3>
 
                     <p className="mx-auto mt-6 max-w-md text-sm leading-6 text-[#003B73]/50">
-                      Your payment has been recorded.
-                      Your $DNGT amount is reserved for
-                      your connected wallet and the
-                      tokens are locked until October 13.
+                      Your application has been recorded. Your $DNGT amount
+                      is associated with your connected wallet and remains
+                      locked until October 13.
                     </p>
-
                   </div>
 
                   <div className="mx-auto mt-10 max-w-xl border-2 border-[#003B73]">
-
                     <div className="bg-[#003B73] px-5 py-4 text-white">
-
                       <div className="text-[8px] font-black tracking-[0.18em] text-[#F5E900]">
                         YOUR RECEIPT
                       </div>
 
                       <div className="mt-2 font-mono text-sm font-black">
-                        {applicationId ||
-                          "DNGT-PENDING"}
+                        {applicationId || "DNGT-PENDING"}
                       </div>
-
                     </div>
 
                     <div className="px-5">
-
                       <SummaryRow
                         label="YOU PAID"
-                        value={formatNaira(
-                          requestedNgn
-                        )}
+                        value={formatNaira(requestedNgn)}
                       />
 
                       <SummaryRow
                         label="$DNGT"
-                        value={formatNumber(
-                          requestedTokens
-                        )}
+                        value={formatNumber(requestedTokens)}
                         highlight
                       />
 
@@ -1516,9 +1265,7 @@ export default function ApplicationPage() {
 
                       <SummaryRow
                         label="WALLET"
-                        value={shortenAddress(
-                          wallet.address
-                        )}
+                        value={shortenAddress(wallet.address)}
                       />
 
                       <SummaryRow
@@ -1526,51 +1273,36 @@ export default function ApplicationPage() {
                         value="CONFIRMED"
                         highlight
                       />
-
                     </div>
-
                   </div>
 
                   <div className="mx-auto mt-5 max-w-xl bg-[#F5E900] p-6 text-[#003B73]">
-
                     <div className="text-[8px] font-black tracking-[0.18em]">
                       WHAT HAPPENS NEXT
                     </div>
 
                     <div className="mt-5 grid gap-3 sm:grid-cols-3">
-
                       <div>
-                        <div className="text-[8px] font-black">
-                          01
-                        </div>
-
+                        <div className="text-[8px] font-black">01</div>
                         <div className="mt-2 text-sm font-black">
                           TOKENS ISSUED
                         </div>
                       </div>
 
                       <div>
-                        <div className="text-[8px] font-black">
-                          02
-                        </div>
-
+                        <div className="text-[8px] font-black">02</div>
                         <div className="mt-2 text-sm font-black">
                           TOKENS LOCKED
                         </div>
                       </div>
 
                       <div>
-                        <div className="text-[8px] font-black">
-                          03
-                        </div>
-
+                        <div className="text-[8px] font-black">03</div>
                         <div className="mt-2 text-sm font-black">
                           TRADE OCT 13
                         </div>
                       </div>
-
                     </div>
-
                   </div>
 
                   <a
@@ -1580,11 +1312,8 @@ export default function ApplicationPage() {
                     BACK TO DNGT
                     <ArrowRight size={14} />
                   </a>
-
                 </div>
               )}
-
-              {/* ERROR */}
 
               {error && (
                 <div className="mt-8 border-l-4 border-red-500 bg-red-50 px-4 py-4 text-xs font-medium leading-5 text-red-700">
@@ -1592,21 +1321,15 @@ export default function ApplicationPage() {
                 </div>
               )}
 
-              {/* NAVIGATION */}
-
               {step < 5 && (
                 <div className="mt-10 flex flex-col-reverse gap-3 border-t border-[#003B73]/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-
                   <button
                     type="button"
                     onClick={handleBack}
                     className="inline-flex items-center justify-center gap-2 px-4 py-3 text-[8px] font-black tracking-[0.15em] text-[#003B73]/45 transition hover:text-[#003B73]"
                   >
                     <ArrowLeft size={13} />
-
-                    {step === 1
-                      ? "BACK TO SITE"
-                      : "BACK"}
+                    {step === 1 ? "BACK TO SITE" : "BACK"}
                   </button>
 
                   {step < 4 && (
@@ -1616,194 +1339,110 @@ export default function ApplicationPage() {
                       disabled={loading}
                       className="inline-flex items-center justify-center gap-3 bg-[#003B73] px-7 py-4 text-[9px] font-black tracking-[0.15em] text-white transition hover:-translate-y-0.5 hover:bg-[#0057A8] disabled:opacity-50"
                     >
-                      {step === 1 &&
-                        "LET'S GO"}
-
-                      {step === 2 &&
-                        "CONNECT WALLET"}
-
-                      {step === 3 &&
-                        "CONTINUE TO PAY"}
-
+                      {step === 1 && "LET'S GO"}
+                      {step === 2 && "CONNECT WALLET"}
+                      {step === 3 && "CONTINUE TO PAY"}
                       <ArrowRight size={14} />
                     </button>
                   )}
-
                 </div>
               )}
-
             </div>
           </div>
 
-          {/* ==================================================
-              SIDEBAR
-          ================================================== */}
-
           <aside className="space-y-3 lg:sticky lg:top-[92px] lg:self-start">
-
-            {/* QUICK FACTS */}
-
             <div className="relative overflow-hidden bg-[#F5E900] p-6 text-[#003B73]">
-
               <div className="absolute -right-8 -top-8 h-24 w-24 rotate-12 border-4 border-[#003B73]/10" />
 
               <div className="relative">
-
                 <div className="text-[8px] font-black tracking-[0.2em]">
                   $DNGT / QUICK FACTS
                 </div>
 
                 <div className="mt-5">
-
-                  <SummaryRow
-                    label="PRICE"
-                    value="₦5.25"
-                  />
-
-                  <SummaryRow
-                    label="TOTAL SUPPLY"
-                    value="4.1B"
-                  />
-
-                  <SummaryRow
-                    label="MAX / WALLET"
-                    value="₦10M"
-                  />
-
-                  <SummaryRow
-                    label="NETWORK"
-                    value="BASE"
-                  />
-
-                  <SummaryRow
-                    label="PAYMENT"
-                    value="USDC"
-                  />
-
+                  <SummaryRow label="PRICE" value="₦5.25" />
+                  <SummaryRow label="TOTAL SUPPLY" value="4.1B" />
+                  <SummaryRow label="MAX / WALLET" value="₦10M" />
+                  <SummaryRow label="NETWORK" value="BASE" />
+                  <SummaryRow label="PAYMENT" value="USDC" />
                 </div>
-
               </div>
-
             </div>
 
-            {/* SIMPLE VERSION */}
-
             <div className="border border-[#003B73]/10 bg-[#003B73] p-6 text-white">
-
               <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.18em] text-[#F5E900]">
                 <Zap size={12} />
                 THE SIMPLE VERSION
               </div>
 
               <div className="mt-5 space-y-4">
-
                 <div className="flex gap-3">
-
                   <span className="text-[8px] font-black text-[#F5E900]">
                     01
                   </span>
-
                   <div>
-                    <div className="text-sm font-black">
-                      BUY
-                    </div>
-
+                    <div className="text-sm font-black">BUY</div>
                     <p className="mt-1 text-[11px] leading-5 text-white/45">
-                      Pay at the proposed primary
-                      price.
+                      Pay at the proposed primary price.
                     </p>
                   </div>
-
                 </div>
 
                 <div className="flex gap-3">
-
                   <span className="text-[8px] font-black text-[#F5E900]">
                     02
                   </span>
-
                   <div>
-                    <div className="text-sm font-black">
-                      GET
-                    </div>
-
+                    <div className="text-sm font-black">GET</div>
                     <p className="mt-1 text-[11px] leading-5 text-white/45">
-                      Your tokens are issued
-                      immediately.
+                      Your tokens are issued immediately.
                     </p>
                   </div>
-
                 </div>
 
                 <div className="flex gap-3">
-
                   <span className="text-[8px] font-black text-[#F5E900]">
                     03
                   </span>
-
                   <div>
-                    <div className="text-sm font-black">
-                      WAIT
-                    </div>
-
+                    <div className="text-sm font-black">WAIT</div>
                     <p className="mt-1 text-[11px] leading-5 text-white/45">
-                      Tokens unlock for trading
-                      October 13.
+                      Tokens unlock for trading October 13.
                     </p>
                   </div>
-
                 </div>
-
               </div>
-
             </div>
 
-            {/* DISCLAIMER */}
-
             <div className="border border-[#003B73]/10 bg-white p-6">
-
               <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.16em] text-[#0057A8]">
                 <ShieldCheck size={13} />
                 IMPORTANT
               </div>
 
               <p className="mt-4 text-xs leading-5 text-[#003B73]/50">
-                $DNGT is an independent meme token
-                concept inspired by the Dangote
-                Refinery IPO. It is not a Dangote
-                Refinery share and is not issued by
-                Dangote.
+                $DNGT is an independent meme token concept inspired by
+                the Dangote Refinery IPO. It is not a Dangote Refinery
+                share and is not issued by Dangote.
               </p>
-
             </div>
-
-            {/* TOKENOMICS */}
 
             <a
               href="/tokenomics"
               className="group flex items-center justify-between border border-[#003B73]/15 bg-white px-5 py-4 text-[8px] font-black tracking-[0.14em] text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
             >
               TOKENOMICS
-
               <ArrowRight
                 size={13}
                 className="transition-transform group-hover:translate-x-1"
               />
             </a>
-
           </aside>
-
         </div>
       </section>
 
-      {/* ======================================================
-          FOOT NOTE
-      ====================================================== */}
-
       <section className="border-t border-[#003B73]/10 bg-white">
-
         <div className="mx-auto flex max-w-[1100px] flex-col gap-3 px-5 py-8 md:flex-row md:items-center md:justify-between md:px-8">
-
           <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/35">
             INDEPENDENT PROJECT · INTERNET-NATIVE
           </div>
@@ -1811,11 +1450,8 @@ export default function ApplicationPage() {
           <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/35">
             NOT AFFILIATED WITH DANGOTE
           </div>
-
         </div>
-
       </section>
-
     </main>
   );
 }
