@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,7 +12,6 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
-  FileText,
   LayoutDashboard,
   LockKeyhole,
   LogOut,
@@ -24,18 +23,21 @@ import {
   X,
 } from "lucide-react";
 
+import { createClient } from "@/lib/supabase/client";
+
 /* ================================================================
-   BACKEND DATA
+   TYPES
 ================================================================ */
 
 type Profile = {
   id: string;
-  full_name: string;
+  full_name: string | null;
   email: string | null;
-  referral_code: string;
+  referral_code: string | null;
 };
 
 type TokenBalance = {
+  user_id: string;
   total_tokens: number | string;
   locked_tokens: number | string;
   unlocked_tokens: number | string;
@@ -64,135 +66,343 @@ type Purchase = {
   created_at: string;
 };
 
-type WalletRecord = {
+type UserWallet = {
   id: string;
   address: string;
   network: string;
   is_primary: boolean;
+  created_at: string;
 };
 
-const supabase = createClient();
+/* ================================================================
+   CONSTANTS
+================================================================ */
+
+const TOKEN_PRICE = 5.25;
+const TRADING_DATE = "OCTOBER 13";
 
 /* ================================================================
    HELPERS
 ================================================================ */
 
-const formatNaira = (value: number | string) =>
-  `₦${Number(value).toLocaleString("en-NG")}`;
+function toNumber(value: number | string | null | undefined) {
+  const parsed = Number(value ?? 0);
 
-const formatNumber = (value: number | string) =>
-  Number(value).toLocaleString("en-NG");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 
-const shortenAddress = (address: string) =>
-  `${address.slice(0, 6)}...${address.slice(-4)}`;
+function formatNaira(value: number | string) {
+  return `₦${toNumber(value).toLocaleString("en-NG", {
+    maximumFractionDigits: 2,
+  })}`;
+}
 
+function formatNumber(value: number | string) {
+  return toNumber(value).toLocaleString("en-NG", {
+    maximumFractionDigits: 6,
+  });
+}
+
+function shortenAddress(address: string) {
+  if (!address) return "";
+
+  if (address.length <= 12) {
+    return address;
+  }
+
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
 
 /* ================================================================
    PAGE
 ================================================================ */
 
 export default function DashboardPage() {
+  const router = useRouter();
+
+  const supabase = useMemo(() => createClient(), []);
+
   const [mobileMenu, setMobileMenu] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [tokenBalance, setTokenBalance] = useState<TokenBalance | null>(null);
-  const [application, setApplication] = useState<Application | null>(null);
-  const [purchase, setPurchase] = useState<Purchase | null>(null);
-  const [wallet, setWallet] = useState<WalletRecord | null>(null);
+  const [balance, setBalance] = useState<TokenBalance | null>(null);
+
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const [wallets, setWallets] = useState<UserWallet[]>([]);
+
+  /* ==============================================================
+     LOAD USER DATA
+  ============================================================== */
 
   useEffect(() => {
-    let mounted = true;
+    let active = true;
 
     async function loadDashboard() {
       setLoading(true);
       setError(null);
 
-      const { data: authData, error: authError } = await supabase.auth.getUser();
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-      if (authError || !authData.user) {
-        if (mounted) {
-          setError("YOUR SESSION COULD NOT BE LOADED.");
-          setLoading(false);
-        }
+      if (authError || !user) {
+        router.replace("/login");
         return;
       }
 
-      const id = authData.user.id;
-      const [profileResult, balanceResult, applicationResult, purchaseResult, walletResult] =
-        await Promise.all([
-          supabase.from("profiles").select("id, full_name, email, referral_code").eq("id", id).maybeSingle(),
-          supabase.from("token_balances").select("total_tokens, locked_tokens, unlocked_tokens").eq("user_id", id).maybeSingle(),
-          supabase.from("applications").select("id, application_number, amount_ngn, token_price_ngn, token_amount, status, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-          supabase.from("purchases").select("id, purchase_reference, amount_ngn, token_price_ngn, token_amount, payment_method, payment_status, token_status, transaction_reference, created_at").eq("user_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-          supabase.from("wallets").select("id, address, network, is_primary").eq("user_id", id).order("is_primary", { ascending: false }).order("created_at", { ascending: false }).limit(1).maybeSingle(),
-        ]);
+      const [
+        profileResult,
+        balanceResult,
+        applicationsResult,
+        purchasesResult,
+        walletsResult,
+      ] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select(
+            "id, full_name, email, referral_code",
+          )
+          .eq("id", user.id)
+          .maybeSingle(),
 
-      const firstError = [
-        profileResult.error,
-        balanceResult.error,
-        applicationResult.error,
-        purchaseResult.error,
-        walletResult.error,
-      ].find(Boolean);
+        supabase
+          .from("token_balances")
+          .select(
+            "user_id, total_tokens, locked_tokens, unlocked_tokens",
+          )
+          .eq("user_id", user.id)
+          .maybeSingle(),
 
-      if (!mounted) return;
+        supabase
+          .from("applications")
+          .select(
+            "id, application_number, amount_ngn, token_price_ngn, token_amount, status, created_at",
+          )
+          .eq("user_id", user.id)
+          .order("created_at", {
+            ascending: false,
+          })
+          .limit(10),
+
+        supabase
+          .from("purchases")
+          .select(
+            "id, purchase_reference, amount_ngn, token_price_ngn, token_amount, payment_method, payment_status, token_status, transaction_reference, created_at",
+          )
+          .eq("user_id", user.id)
+          .order("created_at", {
+            ascending: false,
+          })
+          .limit(10),
+
+        supabase
+          .from("wallets")
+          .select(
+            "id, address, network, is_primary, created_at",
+          )
+          .eq("user_id", user.id)
+          .order("is_primary", {
+            ascending: false,
+          })
+          .order("created_at", {
+            ascending: false,
+          })
+          .limit(5),
+      ]);
+
+      if (!active) return;
+
+      const firstError =
+        profileResult.error ||
+        balanceResult.error ||
+        applicationsResult.error ||
+        purchasesResult.error ||
+        walletsResult.error;
 
       if (firstError) {
-        setError("WE COULD NOT LOAD ALL ACCOUNT DATA. PLEASE REFRESH.");
+        console.error(
+          "Dashboard data error:",
+          firstError,
+        );
+
+        setError(
+          "We couldn't load some account data. Please refresh and try again.",
+        );
       }
 
-      setProfile(profileResult.data as Profile | null);
-      setTokenBalance(balanceResult.data as TokenBalance | null);
-      setApplication(applicationResult.data as Application | null);
-      setPurchase(purchaseResult.data as Purchase | null);
-      setWallet(walletResult.data as WalletRecord | null);
+      setProfile(profileResult.data ?? null);
+      setBalance(balanceResult.data ?? null);
+      setApplications(
+        applicationsResult.data ?? [],
+      );
+      setPurchases(
+        purchasesResult.data ?? [],
+      );
+      setWallets(walletsResult.data ?? []);
+
       setLoading(false);
     }
 
     loadDashboard();
 
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, []);
+  }, [router, supabase]);
 
-  const displayName = useMemo(() => {
-    const name = profile?.full_name?.trim();
-    return name || "DNGT USER";
-  }, [profile]);
+  /* ==============================================================
+     LOGOUT
+  ============================================================== */
 
-  const initials = useMemo(() => {
-    const parts = displayName.split(/\s+/).filter(Boolean);
-    return (parts.slice(0, 2).map((part) => part[0]).join("") || "D").toUpperCase();
-  }, [displayName]);
-
-  const totalTokens = Number(tokenBalance?.total_tokens ?? purchase?.token_amount ?? 0);
-  const lockedTokens = Number(tokenBalance?.locked_tokens ?? (purchase?.token_status === "LOCKED" ? purchase?.token_amount ?? 0 : 0));
-  const purchaseAmount = Number(purchase?.amount_ngn ?? application?.amount_ngn ?? 0);
-  const tokenStatus = tokenBalance
-    ? lockedTokens > 0 && Number(tokenBalance.unlocked_tokens) === 0
-      ? "LOCKED"
-      : Number(tokenBalance.unlocked_tokens) > 0
-        ? "TOKENS ISSUED"
-        : "NO TOKENS YET"
-    : purchase?.token_status === "LOCKED"
-      ? "LOCKED"
-      : purchase?.token_status === "UNLOCKED"
-        ? "TOKENS ISSUED"
-        : "NO TOKENS YET";
-
-  async function handleLogout() {
+  async function logout() {
     await supabase.auth.signOut();
-    window.location.href = "/login";
+
+    router.replace("/login");
   }
 
+  /* ==============================================================
+     DERIVED DATA
+  ============================================================== */
+
+  const displayName =
+    profile?.full_name?.trim() || "DNGT USER";
+
+  const displayEmail =
+    profile?.email || "";
+
+  const initials =
+    displayName
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(
+        (part) =>
+          part[0]?.toUpperCase(),
+      )
+      .join("") || "DG";
+
+  const totalTokens =
+    toNumber(balance?.total_tokens);
+
+  const lockedTokens =
+    toNumber(balance?.locked_tokens);
+
+  const unlockedTokens =
+    toNumber(balance?.unlocked_tokens);
+
+  const latestPurchase =
+    purchases[0] ?? null;
+
+  const latestApplication =
+    applications[0] ?? null;
+
+  const primaryWallet =
+    wallets[0] ?? null;
+
+  const purchaseAmount =
+    toNumber(latestPurchase?.amount_ngn);
+
+  const purchaseTokens =
+    toNumber(latestPurchase?.token_amount);
+
+  const purchasePrice =
+    toNumber(
+      latestPurchase?.token_price_ngn ||
+        latestApplication?.token_price_ngn ||
+        TOKEN_PRICE,
+    );
+
+  const tokenStatus =
+    unlockedTokens > 0
+      ? "UNLOCKED"
+      : lockedTokens > 0
+        ? "LOCKED"
+        : "NO TOKENS YET";
+
+  const walletAddress =
+    primaryWallet?.address || "";
+
+  /* ==============================================================
+     ACTIVITY
+  ============================================================== */
+
+  const activity = [
+    ...(latestPurchase
+      ? [
+          {
+            key: "purchase",
+
+            icon: <Check size={14} />,
+
+            title: "$DNGT PURCHASE",
+
+            detail:
+              latestPurchase.payment_status ===
+              "CONFIRMED"
+                ? "Payment confirmed"
+                : `Payment ${latestPurchase.payment_status.toLowerCase()}`,
+
+            value: `+${formatNumber(
+              purchaseTokens,
+            )} $DNGT`,
+          },
+        ]
+      : []),
+
+    ...(primaryWallet
+      ? [
+          {
+            key: "wallet",
+
+            icon: <Wallet size={14} />,
+
+            title: "WALLET CONNECTED",
+
+            detail: `${primaryWallet.network} network`,
+
+            value: shortenAddress(
+              primaryWallet.address,
+            ),
+          },
+        ]
+      : []),
+
+    ...(balance && lockedTokens > 0
+      ? [
+          {
+            key: "locked",
+
+            icon: <LockKeyhole size={14} />,
+
+            title: "TOKENS LOCKED",
+
+            detail:
+              "Transferability opens October 13",
+
+            value: "LOCKED",
+          },
+        ]
+      : []),
+  ];
+
+  /* ==============================================================
+     COPY WALLET
+  ============================================================== */
+
   async function copyWallet() {
-    if (!wallet?.address) return;
+    if (!walletAddress) return;
+
     try {
-      await navigator.clipboard.writeText(wallet.address);
+      await navigator.clipboard.writeText(
+        walletAddress,
+      );
 
       setCopied(true);
 
@@ -207,15 +417,13 @@ export default function DashboardPage() {
   return (
     <main className="min-h-screen bg-[#F4F4F0] text-[#071A2F]">
 
-
-      {/* ============================================================
+      {/* ==========================================================
           NAVIGATION
-      ============================================================ */}
+      ========================================================== */}
 
       <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
 
         <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between px-5 md:px-8">
-
 
           {/* BRAND */}
 
@@ -233,7 +441,6 @@ export default function DashboardPage() {
             />
           </Link>
 
-
           {/* DESKTOP NAV */}
 
           <nav className="hidden items-center gap-7 lg:flex">
@@ -245,7 +452,7 @@ export default function DashboardPage() {
             />
 
             <DashboardNavLink
-              href="/application"
+              href="/dashboard/buy"
               label="BUY $DNGT"
             />
 
@@ -261,7 +468,6 @@ export default function DashboardPage() {
 
           </nav>
 
-
           {/* DESKTOP ACCOUNT */}
 
           <div className="hidden items-center gap-4 md:flex">
@@ -274,13 +480,14 @@ export default function DashboardPage() {
               <Bell size={16} />
             </button>
 
-
             <div className="relative">
 
               <button
                 type="button"
                 onClick={() =>
-                  setProfileOpen((value) => !value)
+                  setProfileOpen(
+                    (value) => !value,
+                  )
                 }
                 className="flex items-center gap-3 border border-[#003B73]/10 bg-white px-3 py-2.5"
               >
@@ -304,15 +511,28 @@ export default function DashboardPage() {
                 <ChevronDown
                   size={13}
                   className={`text-[#003B73]/40 transition-transform ${
-                    profileOpen ? "rotate-180" : ""
+                    profileOpen
+                      ? "rotate-180"
+                      : ""
                   }`}
                 />
 
               </button>
 
-
               {profileOpen && (
-                <div className="absolute right-0 top-[calc(100%+8px)] w-48 border border-[#003B73]/10 bg-white p-2 shadow-xl">
+                <div className="absolute right-0 top-[calc(100%+8px)] w-52 border border-[#003B73]/10 bg-white p-2 shadow-xl">
+
+                  <div className="border-b border-[#003B73]/10 px-3 py-3">
+
+                    <div className="text-[8px] font-black tracking-[0.12em] text-[#003B73]">
+                      {displayName.toUpperCase()}
+                    </div>
+
+                    <div className="mt-1 truncate text-[8px] text-[#003B73]/35">
+                      {displayEmail}
+                    </div>
+
+                  </div>
 
                   <Link
                     href="/"
@@ -324,7 +544,7 @@ export default function DashboardPage() {
 
                   <button
                     type="button"
-                    onClick={handleLogout}
+                    onClick={logout}
                     className="flex w-full items-center gap-3 px-3 py-3 text-[8px] font-black tracking-[0.12em] text-[#003B73] hover:bg-[#F4F4F0]"
                   >
                     <LogOut size={13} />
@@ -338,8 +558,7 @@ export default function DashboardPage() {
 
           </div>
 
-
-          {/* MOBILE CONTROLS */}
+          {/* MOBILE */}
 
           <div className="flex items-center gap-2 md:hidden">
 
@@ -354,11 +573,12 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() =>
-                setMobileMenu((value) => !value)
+                setMobileMenu(
+                  (value) => !value,
+                )
               }
               className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73]"
               aria-label="Toggle menu"
-              aria-expanded={mobileMenu}
             >
               {mobileMenu ? (
                 <X size={17} />
@@ -371,10 +591,7 @@ export default function DashboardPage() {
 
         </div>
 
-
-        {/* ============================================================
-            MOBILE MENU
-        ============================================================ */}
+        {/* MOBILE MENU */}
 
         {mobileMenu && (
           <div className="border-t border-[#003B73]/10 bg-white px-5 py-5 md:hidden">
@@ -383,34 +600,59 @@ export default function DashboardPage() {
 
               <MobileNavLink
                 href="/dashboard"
-                icon={<LayoutDashboard size={15} />}
+                icon={
+                  <LayoutDashboard
+                    size={15}
+                  />
+                }
                 label="OVERVIEW"
                 active
               />
 
               <MobileNavLink
-                href="/application"
-                icon={<Package size={15} />}
+                href="/dashboard/buy"
+                icon={
+                  <Package size={15} />
+                }
                 label="BUY $DNGT"
               />
 
               <MobileNavLink
                 href="/tokenomics"
-                icon={<ShieldCheck size={15} />}
+                icon={
+                  <ShieldCheck
+                    size={15}
+                  />
+                }
                 label="TOKENOMICS"
               />
 
               <MobileNavLink
                 href="/dashboard/airdrop"
-                icon={<Sparkles size={15} />}
+                icon={
+                  <Sparkles size={15} />
+                }
                 label="AIRDROP"
               />
 
               <MobileNavLink
                 href="/"
-                icon={<ExternalLink size={15} />}
+                icon={
+                  <ExternalLink
+                    size={15}
+                  />
+                }
                 label="BACK TO SITE"
               />
+
+              <button
+                type="button"
+                onClick={logout}
+                className="flex w-full items-center gap-3 px-4 py-4 text-[9px] font-black tracking-[0.14em] text-[#003B73] hover:bg-[#F4F4F0]"
+              >
+                <LogOut size={15} />
+                LOG OUT
+              </button>
 
             </nav>
 
@@ -419,23 +661,19 @@ export default function DashboardPage() {
 
       </header>
 
-
-      {/* ============================================================
-          DASHBOARD CONTENT
-      ============================================================ */}
+      {/* ==========================================================
+          CONTENT
+      ========================================================== */}
 
       <div className="mx-auto max-w-[1500px] px-5 py-7 md:px-8 md:py-10">
 
         {error && (
-          <div className="mb-5 border border-red-200 bg-red-50 px-5 py-4 text-[8px] font-black tracking-[0.14em] text-red-700">
+          <div className="mb-5 border border-red-200 bg-red-50 px-5 py-4 text-[9px] font-black tracking-[0.12em] text-red-700">
             {error}
           </div>
         )}
 
-
-        {/* ============================================================
-            PAGE HEADER
-        ============================================================ */}
+        {/* HEADER */}
 
         <section className="mb-7 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
 
@@ -454,7 +692,9 @@ export default function DashboardPage() {
               HELLO,
               <br />
 
-              {displayName.toUpperCase()}
+              {loading
+                ? "..."
+                : displayName.toUpperCase()}
 
               <span className="text-[#F5E900]">
                 .
@@ -463,11 +703,11 @@ export default function DashboardPage() {
             </h1>
 
             <p className="mt-5 max-w-lg text-sm leading-6 text-[#071A2F]/50">
-              Your $DNGT, wallet and account activity — all in one place.
+              Your $DNGT, wallet and account
+              activity — all in one place.
             </p>
 
           </div>
-
 
           <div className="flex flex-col gap-3 sm:flex-row">
 
@@ -480,7 +720,7 @@ export default function DashboardPage() {
             </Link>
 
             <Link
-              href="/application"
+              href="/dashboard/buy"
               className="group flex h-12 items-center justify-center gap-3 bg-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
             >
               BUY MORE $DNGT
@@ -495,156 +735,162 @@ export default function DashboardPage() {
 
         </section>
 
+        {/* ========================================================
+            TOKEN HERO
+        ======================================================== */}
 
-        {/* ============================================================
-            MAIN ACCOUNT HERO
-        ============================================================ */}
+        <section className="mb-5">
 
-        <section className="mb-5 grid gap-5 lg:grid-cols">
+          <div className="relative overflow-hidden bg-[#003B73] p-6 text-white md:p-8">
 
+            <div
+              className="pointer-events-none absolute -right-10 -top-16 text-[190px] font-black leading-none text-white/[0.025]"
+              aria-hidden="true"
+            >
+              $
+            </div>
 
-{/* YOUR $DNGT + TOKEN STATUS */}
+            <div className="relative">
 
-<div className="relative overflow-hidden bg-[#003B73] p-6 text-white md:p-8">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
 
-  {/* Background $ */}
-  <div
-    className="pointer-events-none absolute -right-10 -top-16 text-[190px] font-black leading-none text-white/[0.025]"
-    aria-hidden="true"
-  >
-    $
-  </div>
+                <div>
 
-  <div className="relative">
+                  <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
+                    YOUR $DNGT
+                  </div>
 
-    {/* HEADER */}
-    <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="mt-3 flex items-end gap-3">
 
-      <div>
+                    <h2 className="text-[clamp(3rem,6vw,5rem)] font-black leading-none tracking-[-0.07em]">
 
-        <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
-          YOUR $DNGT
-        </div>
-        {loading && <div className="mt-2 text-[7px] font-black tracking-[0.14em] text-white/30">LOADING ACCOUNT DATA…</div>}
+                      {loading
+                        ? "..."
+                        : formatNumber(
+                            totalTokens,
+                          )}
 
-        <div className="mt-3 flex items-end gap-3">
+                    </h2>
 
-          <h2 className="text-[clamp(3rem,6vw,5rem)] font-black leading-none tracking-[-0.07em]">
-            {formatNumber(totalTokens)}
-          </h2>
+                    <span className="mb-1 text-[9px] font-black tracking-[0.16em] text-[#F5E900]">
+                      $DNGT
+                    </span>
 
-          <span className="mb-1 text-[9px] font-black tracking-[0.16em] text-[#F5E900]">
-            $DNGT
-          </span>
+                  </div>
 
-        </div>
+                </div>
 
-      </div>
+                <div className="inline-flex w-fit items-center gap-2 border border-[#F5E900]/30 bg-[#F5E900]/10 px-3 py-2 text-[7px] font-black tracking-[0.14em] text-[#F5E900]">
 
-      {/* STATUS */}
-      <div className="inline-flex w-fit items-center gap-2 border border-[#F5E900]/30 bg-[#F5E900]/10 px-3 py-2 text-[7px] font-black tracking-[0.14em] text-[#F5E900]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
 
-        <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
+                  {loading
+                    ? "LOADING"
+                    : tokenStatus}
 
-        {tokenStatus}
+                </div>
 
-      </div>
+              </div>
 
-    </div>
+              <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
 
+                <DarkStat
+                  label="LATEST PURCHASE"
+                  value={
+                    purchaseAmount
+                      ? formatNaira(
+                          purchaseAmount,
+                        )
+                      : "NO PURCHASE"
+                  }
+                />
 
-    {/* STATS */}
-    <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <DarkStat
+                  label="PRIMARY PRICE"
+                  value={formatNaira(
+                    purchasePrice ||
+                      TOKEN_PRICE,
+                  )}
+                />
 
-      <DarkStat
-        label="PURCHASE"
-        value={formatNaira(purchaseAmount)}
-      />
+                <DarkStat
+                  label="TRADING OPENS"
+                  value={TRADING_DATE}
+                />
 
-      <DarkStat
-        label="PRICE"
-        value="₦5.25"
-      />
+              </div>
 
-      <DarkStat
-        label="TRADING OPENS"
-        value="OCT 13"
-      />
+              <div className="mt-6 border-t border-white/10 pt-6">
 
-    </div>
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
 
+                  <div>
 
-    {/* TOKEN STATUS */}
-    <div className="mt-6 border-t border-white/10 pt-6">
+                    <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
+                      TOKEN STATUS
+                    </div>
 
-      <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                    <h3 className="mt-2 text-[clamp(2.5rem,5vw,4rem)] font-black leading-[0.85] tracking-[-0.06em]">
 
-        <div>
+                      {loading
+                        ? "..."
+                        : tokenStatus}
 
-          <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
-            TOKEN STATUS
+                      <span className="text-[#F5E900]">
+                        .
+                      </span>
+
+                    </h3>
+
+                  </div>
+
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center bg-[#F5E900] text-[#003B73]">
+                    <LockKeyhole
+                      size={19}
+                    />
+                  </div>
+
+                </div>
+
+                <p className="mt-5 max-w-lg text-xs leading-6 text-white/55">
+
+                  {totalTokens > 0
+                    ? "Your $DNGT balance is recorded in your account. Tokens remain non-transferable until October 13."
+                    : "You don't have any $DNGT in your account yet. Start your purchase to receive tokens."}
+
+                </p>
+
+                <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
+
+                  <span className="text-[7px] font-black tracking-[0.16em] text-white/35">
+                    TRADING OPENS
+                  </span>
+
+                  <span className="text-sm font-black text-[#F5E900]">
+                    {TRADING_DATE}
+                  </span>
+
+                </div>
+
+              </div>
+
+            </div>
+
           </div>
-
-          <h3 className="mt-2 text-[clamp(2.5rem,5vw,4rem)] font-black leading-[0.85] tracking-[-0.06em]">
-            {tokenStatus}<span className="text-[#F5E900]">.</span>
-          </h3>
-
-        </div>
-
-        <div className="flex h-11 w-11 shrink-0 items-center justify-center bg-[#F5E900] text-[#003B73]">
-          <LockKeyhole size={19} />
-        </div>
-
-      </div>
-
-
-      <p className="mt-5 max-w-lg text-xs leading-6 text-white/55">
-        {totalTokens > 0
-          ? `Your $DNGT balance is ${formatNumber(totalTokens)} tokens. ${lockedTokens > 0 ? "Tokens remain non-transferable until October 13." : "Your tokens are currently transferable."}`
-          : "You do not have any $DNGT recorded in your account yet."}
-      </p>
-
-
-      {/* TRADING DATE */}
-      <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
-
-        <span className="text-[7px] font-black tracking-[0.16em] text-white/35">
-          TRADING OPENS
-        </span>
-
-        <span className="text-sm font-black text-[#F5E900]">
-          OCTOBER 13
-        </span>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</div>
 
         </section>
 
-
-
-
-
-        {/* ============================================================
-            CONTENT GRID
-        ============================================================ */}
+        {/* ========================================================
+            GRID
+        ======================================================== */}
 
         <div className="grid gap-5 lg:grid-cols-[1.55fr_0.85fr]">
 
-
-          {/* ========================================================
-              LEFT
-          ======================================================== */}
+          {/* LEFT */}
 
           <div className="space-y-5">
 
-
-            {/* RECENT ACTIVITY */}
+            {/* ACTIVITY */}
 
             <section className="border border-[#003B73]/10 bg-white">
 
@@ -668,56 +914,48 @@ export default function DashboardPage() {
 
               </div>
 
-
               <div className="divide-y divide-[#003B73]/10">
 
-                {application && !purchase && (
-                  <ActivityRow
-                    icon={<FileText size={14} />}
-                    title="APPLICATION"
-                    detail={`${application.status} • ${application.application_number}`}
-                    value={formatNaira(application.amount_ngn)}
-                  />
+                {loading ? (
+                  <div className="px-6 py-10 text-[9px] font-black tracking-[0.14em] text-[#003B73]/30 md:px-8">
+                    LOADING ACCOUNT ACTIVITY...
+                  </div>
+                ) : activity.length ? (
+                  activity.map((item) => (
+                    <ActivityRow
+                      key={item.key}
+                      icon={item.icon}
+                      title={item.title}
+                      detail={item.detail}
+                      value={item.value}
+                    />
+                  ))
+                ) : (
+                  <div className="px-6 py-10 md:px-8">
+
+                    <div className="text-[9px] font-black tracking-[0.14em] text-[#003B73]">
+                      NO ACTIVITY YET
+                    </div>
+
+                    <p className="mt-2 text-[10px] leading-5 text-[#071A2F]/40">
+                      Your purchases,
+                      wallet connections
+                      and token activity
+                      will appear here.
+                    </p>
+
+                  </div>
                 )}
-
-                {purchase && (
-                  <ActivityRow
-                    icon={<Check size={14} />}
-                    title="$DNGT PURCHASE"
-                    detail={`${purchase.payment_status} • ${purchase.purchase_reference}`}
-                    value={`+${formatNumber(purchase.token_amount)} $DNGT`}
-                  />
-                )}
-
-                <ActivityRow
-                  icon={<Wallet size={14} />}
-                  title="WALLET CONNECTED"
-                  detail={wallet ? `${wallet.network} network` : "No wallet connected"}
-                  value={wallet ? shortenAddress(wallet.address) : "NOT CONNECTED"}
-                />
-
-                <ActivityRow
-                  icon={<LockKeyhole size={14} />}
-                  title="TOKENS LOCKED"
-                  detail={lockedTokens > 0 ? "Transferability opens October 13" : "No locked tokens"}
-                  value={lockedTokens > 0 ? "LOCKED" : "—"}
-                />
 
               </div>
 
             </section>
 
-
-
           </div>
 
-
-          {/* ========================================================
-              RIGHT
-          ======================================================== */}
+          {/* RIGHT */}
 
           <aside className="space-y-5">
-
 
             {/* WALLET */}
 
@@ -748,24 +986,31 @@ export default function DashboardPage() {
 
               </div>
 
-
               <div className="p-6">
 
                 <div className="text-[7px] font-black tracking-[0.16em] text-white/30">
-                  CONNECTED
+                  {primaryWallet
+                    ? "CONNECTED"
+                    : "NOT CONNECTED"}
                 </div>
-
 
                 <div className="mt-3 flex items-center justify-between gap-3 border border-white/10 bg-white/[0.03] px-4 py-3">
 
                   <span className="truncate font-mono text-[10px] text-white/75">
-                    {wallet ? shortenAddress(wallet.address) : "NO WALLET CONNECTED"}
+
+                    {walletAddress
+                      ? shortenAddress(
+                          walletAddress,
+                        )
+                      : "NO WALLET CONNECTED"}
+
                   </span>
 
                   <button
                     type="button"
                     onClick={copyWallet}
-                    className="shrink-0 text-white/35 transition hover:text-white"
+                    disabled={!walletAddress}
+                    className="shrink-0 text-white/35 transition hover:text-white disabled:cursor-not-allowed disabled:opacity-30"
                     aria-label="Copy wallet address"
                   >
                     {copied ? (
@@ -777,12 +1022,14 @@ export default function DashboardPage() {
 
                 </div>
 
-
                 <div className="mt-4 grid grid-cols-2 gap-3">
 
                   <DarkMiniCard
                     label="NETWORK"
-                    value={wallet?.network ?? "—"}
+                    value={
+                      primaryWallet?.network ||
+                      "—"
+                    }
                   />
 
                   <DarkMiniCard
@@ -792,12 +1039,19 @@ export default function DashboardPage() {
 
                 </div>
 
-
                 <div className="mt-5 flex items-center gap-2 text-[8px] text-white/35">
 
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${
+                      primaryWallet
+                        ? "bg-[#F5E900]"
+                        : "bg-white/20"
+                    }`}
+                  />
 
-                  {wallet ? "Wallet connected" : "No wallet connected"}
+                  {primaryWallet
+                    ? "Wallet connected"
+                    : "No wallet connected"}
 
                 </div>
 
@@ -805,18 +1059,13 @@ export default function DashboardPage() {
 
             </section>
 
-
-            {/* TOKENOMICS */}
-
-
           </aside>
 
         </div>
 
-
-        {/* ============================================================
+        {/* ========================================================
             DISCLAIMER
-        ============================================================ */}
+        ======================================================== */}
 
         <section className="mt-5 border border-[#003B73]/10 bg-white px-6 py-5 md:px-8">
 
@@ -830,14 +1079,19 @@ export default function DashboardPage() {
               />
 
               <p className="max-w-3xl text-[8px] leading-5 text-[#071A2F]/35">
-                $DNGT is an independent meme token inspired by the
-                Dangote Refinery IPO and Nigerian internet culture.
-                It is not issued by, sponsored by, endorsed by or
-                affiliated with Dangote Industries.
+
+                $DNGT is an independent
+                meme token inspired by
+                the Dangote Refinery IPO
+                and Nigerian internet
+                culture. It is not issued
+                by, sponsored by, endorsed
+                by or affiliated with
+                Dangote Industries.
+
               </p>
 
             </div>
-
 
             <Link
               href="/tokenomics"
@@ -852,10 +1106,9 @@ export default function DashboardPage() {
 
       </div>
 
-
-      {/* ============================================================
+      {/* ==========================================================
           FOOTER
-      ============================================================ */}
+      ========================================================== */}
 
       <footer className="mt-8 border-t border-[#003B73]/10 bg-white">
 
@@ -891,7 +1144,6 @@ export default function DashboardPage() {
   );
 }
 
-
 /* ================================================================
    NAV COMPONENTS
 ================================================================ */
@@ -923,7 +1175,6 @@ function DashboardNavLink({
   );
 }
 
-
 function MobileNavLink({
   href,
   icon,
@@ -949,7 +1200,6 @@ function MobileNavLink({
     </Link>
   );
 }
-
 
 /* ================================================================
    DASHBOARD COMPONENTS
@@ -977,7 +1227,6 @@ function DarkStat({
   );
 }
 
-
 function DarkMiniCard({
   label,
   value,
@@ -999,72 +1248,6 @@ function DarkMiniCard({
     </div>
   );
 }
-
-
-function QuickAction({
-  href,
-  icon,
-  label,
-  description,
-  yellow = false,
-}: {
-  href: string;
-  icon: ReactNode;
-  label: string;
-  description: string;
-  yellow?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`group border p-5 transition hover:-translate-y-0.5 hover:shadow-lg ${
-        yellow
-          ? "border-[#003B73] bg-[#F5E900]"
-          : "border-[#003B73]/10 bg-white"
-      }`}
-    >
-
-      <div className="flex items-start justify-between gap-4">
-
-        <div
-          className={`flex h-9 w-9 items-center justify-center ${
-            yellow
-              ? "bg-[#003B73] text-[#F5E900]"
-              : "bg-[#F4F4F0] text-[#003B73]"
-          }`}
-        >
-          {icon}
-        </div>
-
-        <ArrowUpRight
-          size={15}
-          className={`transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-            yellow
-              ? "text-[#003B73]/50"
-              : "text-[#003B73]/25"
-          }`}
-        />
-
-      </div>
-
-      <div className="mt-5 text-[9px] font-black tracking-[0.14em] text-[#003B73]">
-        {label}
-      </div>
-
-      <p
-        className={`mt-2 text-[10px] leading-5 ${
-          yellow
-            ? "text-[#003B73]/55"
-            : "text-[#071A2F]/40"
-        }`}
-      >
-        {description}
-      </p>
-
-    </Link>
-  );
-}
-
 
 function ActivityRow({
   icon,
@@ -1100,33 +1283,9 @@ function ActivityRow({
 
       </div>
 
-
       <div className="shrink-0 text-right text-[8px] font-black text-[#003B73] sm:text-[9px]">
         {value}
       </div>
-
-    </div>
-  );
-}
-
-
-function AccountRow({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-5 border-b border-[#003B73]/10 py-4 last:border-0">
-
-      <span className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/40">
-        {label}
-      </span>
-
-      <span className="max-w-[65%] truncate text-right text-[10px] font-black text-[#003B73]">
-        {value}
-      </span>
 
     </div>
   );
