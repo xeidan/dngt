@@ -11,7 +11,7 @@ const MAX_PURCHASE_NGN = new Decimal("10762500000");
 const QUOTE_VALIDITY_SECONDS = 5 * 60;
 
 type QuoteRequest = {
-  inputMode?: "NGN" | "USDT";
+  inputMode?: "NGN" | "USDC";
   inputAmount?: number | string;
 };
 
@@ -22,7 +22,7 @@ type CoinGeckoResponse = {
 };
 
 /**
- * Get the authoritative USDT/NGN rate.
+ * Get the authoritative USDC/NGN rate.
  *
  * IMPORTANT:
  * This rate is fetched server-side.
@@ -120,7 +120,7 @@ export async function POST(request: Request) {
 
     const inputMode = body.inputMode;
 
-    if (inputMode !== "NGN" && inputMode !== "USDT") {
+    if (inputMode !== "NGN" && inputMode !== "USDC") {
       return NextResponse.json(
         {
           error: "Invalid input mode.",
@@ -228,13 +228,13 @@ export async function POST(request: Request) {
 
     /*
      * ============================================================
-     * 8. CALCULATE USDT PAYMENT
+     * 8. CALCULATE USDC PAYMENT
      * ============================================================
      *
      * Uses the exact same FX snapshot.
      */
 
-    const amountUsdt = amountNgn.div(fxRate);
+    const amountUsdc = amountNgn.div(fxRate);
 
     /*
      * ============================================================
@@ -275,10 +275,10 @@ export async function POST(request: Request) {
           input_mode: inputMode,
           input_amount: inputAmount.toFixed(8),
 
-          fx_rate_ngn_per_usdt: fxRate.toFixed(8),
+          fx_rate_ngn_per_usdc: fxRate.toFixed(8),
 
           amount_ngn: amountNgn.toFixed(2),
-          amount_usdt: amountUsdt.toFixed(6),
+          amount_usdc: amountUsdc.toFixed(6),
 
           token_price_ngn: TOKEN_PRICE_NGN.toFixed(2),
           token_amount: tokenAmount.toFixed(6),
@@ -292,9 +292,9 @@ export async function POST(request: Request) {
             quote_reference,
             input_mode,
             input_amount,
-            fx_rate_ngn_per_usdt,
+            fx_rate_ngn_per_usdc,
             amount_ngn,
-            amount_usdt,
+            amount_usdc,
             token_price_ngn,
             token_amount,
             expires_at,
@@ -339,10 +339,10 @@ export async function POST(request: Request) {
         inputMode: quote.input_mode,
         inputAmount: quote.input_amount,
 
-        fxRate: quote.fx_rate_ngn_per_usdt,
+        fxRate: quote.fx_rate_ngn_per_usdc,
 
         amountNgn: quote.amount_ngn,
-        amountUsdt: quote.amount_usdt,
+        amountUsdc: quote.amount_usdc,
 
         tokenPriceNgn: quote.token_price_ngn,
         tokenAmount: quote.token_amount,

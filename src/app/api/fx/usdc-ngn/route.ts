@@ -47,7 +47,7 @@ export async function GET() {
 
     return NextResponse.json({
       rate,
-      currency: "USDT",
+      currency: "USDC",
       baseCurrency: "NGN",
       source: "coingecko",
       timestamp: new Date().toISOString(),

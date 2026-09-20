@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ConnectWallet } from "@/components/wallet/connect-wallet";
+
 import {
   useCallback,
   useEffect,
@@ -28,18 +30,18 @@ const TOKEN_PRICE = 5.25;
 const MINIMUM_PURCHASE_NGN = 5_250;
 const MAX_PRIMARY_PURCHASE_NGN = 10_762_500_000;
 
-const FX_ENDPOINT = "/api/fx/usdt-ngn";
+const FX_ENDPOINT = "/api/fx/usdc-ngn";
 const FX_REFRESH_MS = 30_000;
 
 /* ================================================================
    TYPES
 ================================================================ */
 
-type InputMode = "NGN" | "USDT";
+type InputMode = "NGN" | "USDC";
 
 type FxQuote = {
   rate: number;
-  currency: "USDT";
+  currency: "USDC";
   baseCurrency: "NGN";
   source: string;
   timestamp: string;
@@ -52,7 +54,7 @@ type PurchaseQuote = {
   inputAmount: string | number;
   fxRate: string | number;
   amountNgn: string | number;
-  amountUsdt: string | number;
+  amountUsdc: string | number;
   tokenPriceNgn: string | number;
   tokenAmount: string | number;
   expiresAt: string;
@@ -75,7 +77,7 @@ function formatTokens(value: number) {
   });
 }
 
-function formatUsdt(value: number) {
+function formatUsdc(value: number) {
   return value.toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 6,
@@ -172,7 +174,7 @@ export default function BuyDngtPage() {
 
         setFxQuote({
         rate: data.rate,
-        currency: "USDT",
+        currency: "USDC",
         baseCurrency: "NGN",
         source: data.source ?? "unknown",
         timestamp:
@@ -245,12 +247,12 @@ export default function BuyDngtPage() {
     fxQuote,
   ]);
 
-  const usdtAmount = useMemo(() => {
+  const usdcAmount = useMemo(() => {
     if (numericInput <= 0) {
       return 0;
     }
 
-    if (inputMode === "USDT") {
+    if (inputMode === "USDC") {
       return numericInput;
     }
 
@@ -289,7 +291,7 @@ export default function BuyDngtPage() {
    * For NGN purchases, the client-side FX display is NOT
    * required to create a quote.
    *
-   * For USDT purchases, we need an indicative rate so the
+   * For USDC purchases, we need an indicative rate so the
    * user can see the approximate NGN equivalent.
    */
   const canContinue =
@@ -349,11 +351,11 @@ export default function BuyDngtPage() {
       return;
     }
 
-    const usdtValue =
+    const usdcValue =
       ngnValue / fxQuote.rate;
 
     setAmount(
-      usdtValue
+      usdcValue
         .toFixed(6)
         .replace(/\.?0+$/, ""),
     );
@@ -366,7 +368,7 @@ export default function BuyDngtPage() {
     if (numericInput <= 0) {
       setInputMode(
         inputMode === "NGN"
-          ? "USDT"
+          ? "USDC"
           : "NGN",
       );
 
@@ -382,13 +384,13 @@ export default function BuyDngtPage() {
     }
 
     if (inputMode === "NGN") {
-      const usdtValue =
+      const usdcValue =
         numericInput / fxQuote.rate;
 
-      setInputMode("USDT");
+      setInputMode("USDC");
 
       setAmount(
-        usdtValue
+        usdcValue
           .toFixed(6)
           .replace(/\.?0+$/, ""),
       );
@@ -583,12 +585,12 @@ export default function BuyDngtPage() {
 
                   <span
                     className={
-                      inputMode === "USDT"
+                      inputMode === "USDC"
                         ? "text-[#003B73]"
                         : "text-[#003B73]/30"
                     }
                   >
-                    USDT
+                    USDC
                   </span>
 
                 </button>
@@ -631,7 +633,7 @@ export default function BuyDngtPage() {
 
                 <div className="text-[7px] font-black tracking-[0.1em] text-[#003B73]/25">
                   {inputMode === "NGN"
-                    ? "INDICATIVE USDT VALUE"
+                    ? "INDICATIVE USDC VALUE"
                     : "INDICATIVE NAIRA VALUE"}
                 </div>
 
@@ -643,10 +645,10 @@ export default function BuyDngtPage() {
                     "RATE UNAVAILABLE"
                   ) : inputMode === "NGN" ? (
                     <>
-                      {formatUsdt(
-                        usdtAmount,
+                      {formatUsdc(
+                        usdcAmount,
                       )}{" "}
-                      USDT
+                      USDC
                     </>
                   ) : (
                     formatNaira(
@@ -689,7 +691,7 @@ export default function BuyDngtPage() {
                   {[5250, 25000, 100000, 500000].map(
                     (ngnValue) => {
 
-                      const usdtValue =
+                      const usdcValue =
                         fxQuote
                           ? ngnValue /
                             fxQuote.rate
@@ -701,7 +703,7 @@ export default function BuyDngtPage() {
                           type="button"
                           disabled={
                             inputMode ===
-                              "USDT" &&
+                              "USDC" &&
                             !fxQuote
                           }
                           onClick={() =>
@@ -716,8 +718,8 @@ export default function BuyDngtPage() {
                             ? formatNaira(
                                 ngnValue,
                               )
-                            : `$${formatUsdt(
-                                usdtValue,
+                            : `$${formatUsdc(
+                                usdcValue,
                               )}`}
                         </button>
                       );
@@ -800,12 +802,12 @@ export default function BuyDngtPage() {
                           </span>
                         ) : (
                           <>
-                            {formatUsdt(
-                              usdtAmount,
+                            {formatUsdc(
+                              usdcAmount,
                             )}
 
                             <span className="ml-2 text-xs text-[#003B73]/35">
-                              USDT
+                              USDC
                             </span>
                           </>
                         )}
@@ -856,7 +858,7 @@ export default function BuyDngtPage() {
                             {formatRate(
                               fxQuote.rate,
                             )}{" "}
-                            / USDT
+                            / USDC
                           </div>
                         )}
 
@@ -878,7 +880,7 @@ export default function BuyDngtPage() {
                 />
 
                 <span className="text-[8px] font-black tracking-[0.1em] text-[#003B73]">
-                  USDT ON BASE
+                  USDC ON BASE
                 </span>
 
                 <span className="ml-auto text-[7px] font-bold text-[#003B73]/25">
@@ -940,7 +942,7 @@ export default function BuyDngtPage() {
                 <p className="text-[8px] leading-5 text-[#071A2F]/30">
                   The displayed FX rate is
                   indicative only. Your final
-                  USDT amount is calculated
+                  USDC amount is calculated
                   server-side when the secure
                   purchase quote is created.
                 </p>
@@ -1122,9 +1124,9 @@ export default function BuyDngtPage() {
                 </div>
 
                 <div className="mt-2 text-3xl font-black tracking-[-0.05em] text-[#003B73]">
-                    {formatUsdt(
+                    {formatUsdc(
                     Number(
-                        purchaseQuote.amountUsdt,
+                        purchaseQuote.amountUsdc,
                     ),
                     )}
                 </div>
@@ -1132,7 +1134,7 @@ export default function BuyDngtPage() {
                 <div className="mt-1 flex items-center gap-2">
 
                     <span className="text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
-                    USDT
+                    USDC
                     </span>
 
                     <span className="bg-[#F5E900] px-2 py-1 text-[6px] font-black tracking-[0.1em] text-[#003B73]">
@@ -1236,22 +1238,12 @@ export default function BuyDngtPage() {
             {/* PAYMENT */}
 
             <div className="border-t border-[#003B73]/10 px-6 py-6 md:px-8">
+            <ConnectWallet />
 
-                <button
-                type="button"
-                disabled
-                className="flex h-14 w-full items-center justify-center gap-3 bg-[#003B73] text-[9px] font-black tracking-[0.16em] text-white opacity-40"
-                >
-                <Wallet size={15} />
-
-                CONNECT WALLET & PAY
-                </button>
-
-                <p className="mt-3 text-center text-[7px] leading-4 text-[#071A2F]/30">
+            <p className="mt-3 text-center text-[7px] leading-4 text-[#071A2F]/30">
                 Payment will be verified on-chain before
                 your $DNGT is issued.
-                </p>
-
+            </p>
             </div>
 
             </div>
@@ -1266,8 +1258,8 @@ export default function BuyDngtPage() {
 
           <p className="max-w-4xl text-[8px] leading-5 text-[#071A2F]/25">
             $DNGT primary price: ₦5.25.
-            The displayed NGN/USDT rate is
-            indicative only. The final USDT
+            The displayed NGN/USDC rate is
+            indicative only. The final USDC
             payment amount is calculated
             server-side by the secure purchase
             quote immediately before payment.
