@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   useAccount,
   useConnect,
@@ -14,6 +15,8 @@ function shortenAddress(address: string) {
 }
 
 export function ConnectWallet() {
+  const [isMobile, setIsMobile] = useState(false);
+
   const {
     address,
     isConnected,
@@ -26,14 +29,21 @@ export function ConnectWallet() {
     isPending,
   } = useConnect();
 
-  const {
-    disconnect,
-  } = useDisconnect();
+  const { disconnect } = useDisconnect();
 
   const {
     switchChain,
     isPending: switchingChain,
   } = useSwitchChain();
+
+  useEffect(() => {
+    const mobile =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(
+        navigator.userAgent,
+      );
+
+    setIsMobile(mobile);
+  }, []);
 
   const wrongNetwork =
     isConnected &&
@@ -86,29 +96,62 @@ export function ConnectWallet() {
     );
   }
 
+  const injectedConnector = connectors.find(
+    (connector) =>
+      connector.id === "injected",
+  );
+
+  const walletConnectConnector = connectors.find(
+    (connector) =>
+      connector.id === "walletConnect",
+  );
+
+  const selectedConnector = isMobile
+    ? walletConnectConnector
+    : injectedConnector;
+
+  if (!selectedConnector) {
+    return (
+      <div className="space-y-2">
+        <button
+          type="button"
+          disabled
+          className="w-full bg-[#003B73] px-5 py-4 text-sm font-black uppercase text-white opacity-50"
+        >
+          WALLET UNAVAILABLE
+        </button>
+
+        <p className="text-center text-[10px] font-bold uppercase tracking-[0.12em] text-[#003B73]/40">
+          {isMobile
+            ? "Mobile wallet connection unavailable"
+            : "Browser wallet unavailable"}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2">
-      {connectors.map((connector) => (
-        <button
-          key={connector.uid}
-          type="button"
-          disabled={isPending}
-          onClick={() =>
-            connect({ connector })
-          }
-          className="w-full bg-[#003B73] px-5 py-4 text-sm font-black uppercase text-white disabled:opacity-50"
-        >
-          {isPending
-            ? "CONNECTING..."
-            : `CONNECT ${connector.name}`}
-        </button>
-      ))}
+      <button
+        type="button"
+        disabled={isPending}
+        onClick={() =>
+          connect({
+            connector: selectedConnector,
+          })
+        }
+        className="w-full bg-[#003B73] px-5 py-4 text-sm font-black uppercase text-white transition-opacity disabled:opacity-50"
+      >
+        {isPending
+          ? "CONNECTING..."
+          : "CONNECT WALLET"}
+      </button>
 
-      {connectors.length === 0 && (
-        <p className="text-center text-xs font-bold text-red-600">
-          NO COMPATIBLE WALLET DETECTED
-        </p>
-      )}
+      <p className="text-center text-[9px] font-bold uppercase tracking-[0.12em] text-[#003B73]/35">
+        {isMobile
+          ? "Connect with your mobile wallet"
+          : "Connect your browser wallet"}
+      </p>
     </div>
   );
 }
