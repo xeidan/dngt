@@ -2,17 +2,24 @@
 
 import Link from "next/link";
 import Image from "next/image";
+
 import {
-  ArrowLeft,
+  useState,
+} from "react";
+
+import {
   ArrowUpRight,
   Check,
   ChevronRight,
-  CircleDollarSign,
   ExternalLink,
-  LockKeyhole,
+  LayoutDashboard,
+  Menu,
+  Package,
   Radio,
   ShieldCheck,
-  Wallet,
+  ShoppingBag,
+  Sparkles,
+  X,
 } from "lucide-react";
 
 /* =========================================================
@@ -84,13 +91,6 @@ const CONTRACTS = {
    LIVE DATA
 ========================================================= */
 
-/*
- * This is the frontend shape expected from the future
- * /api/transparency endpoint.
- *
- * Replace these values with API data once the backend is live.
- */
-
 const liveData = {
   currentPrice: "₦—",
   priceChange24h: "—",
@@ -119,14 +119,6 @@ const liveData = {
    HELPERS
 ========================================================= */
 
-function shortenAddress(address: string) {
-  if (!address) return "Not available";
-
-  if (address.length <= 14) return address;
-
-  return `${address.slice(0, 6)}...${address.slice(-4)}`;
-}
-
 function baseScanAddress(address: string) {
   if (!address) return "#";
 
@@ -137,6 +129,14 @@ function baseScanToken(address: string) {
   if (!address) return "#";
 
   return `${BASESCAN_BASE_URL}/token/${address}`;
+}
+
+function shortenAddress(address: string) {
+  if (!address) return "Not available";
+
+  if (address.length <= 14) return address;
+
+  return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
 /* =========================================================
@@ -247,43 +247,171 @@ function OnChainCard({
 ========================================================= */
 
 export default function TransparencyPage() {
+  const [mobileMenu, setMobileMenu] = useState(false);
+
   return (
     <main className="min-h-screen bg-[#F7F7F3] text-[#003B73]">
+
       {/* ===================================================
           HEADER
       =================================================== */}
 
-      <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-[#F7F7F3]/95 backdrop-blur">
-        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-10">
-          <a href="/" className="flex items-center">
+      <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between px-5 md:px-8">
+
+          {/* LOGO */}
+          <Link
+            href="/"
+            onClick={() => setMobileMenu(false)}
+            className="flex shrink-0 items-center"
+          >
             <Image
               src="/dngt-header-logo.png"
               alt="DNGT"
               width={150}
               height={150}
               priority
-              className="w-[86px] object-contain md:w-[100px]"
+              className="h-auto w-[85px] object-contain md:w-[100px]"
             />
-          </a>
+          </Link>
 
-          <div className="flex items-center gap-3">
+          {/* DESKTOP NAV */}
+          <nav className="hidden items-center gap-7 lg:flex">
+
             <Link
-              href="/"
-              className="hidden items-center gap-2 px-3 py-3 text-[9px] font-black tracking-[0.15em] transition-opacity hover:opacity-60 sm:flex"
+              href="/dashboard"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
             >
-              <ArrowLeft size={14} />
-              BACK HOME
+              OVERVIEW
             </Link>
 
             <Link
               href="/application"
-              className="flex items-center gap-2 bg-[#F5E900] px-4 py-3 text-[9px] font-black tracking-[0.14em] shadow-[4px_4px_0_#003B73] transition-all hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0_#003B73]"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
             >
               GET $DNGT
-              <ArrowUpRight size={14} />
+            </Link>
+
+            <Link
+              href="/tokenomics"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]"
+            >
+              TOKENOMICS
+
+              <span className="absolute -bottom-1 left-0 h-[2px] w-full bg-[#F5E900]" />
+            </Link>
+
+            <Link
+              href="/dashboard/airdrop"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
+            >
+              AIRDROP
+            </Link>
+
+            <Link
+              href="/merch"
+              className="relative flex items-center gap-1.5 py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
+            >
+              <ShoppingBag size={13} strokeWidth={2.5} />
+              MERCH
+            </Link>
+
+          </nav>
+
+          {/* DESKTOP RIGHT */}
+          <div className="hidden items-center gap-3 md:flex">
+            <Link
+              href="/dashboard"
+              className="border border-[#003B73]/10 bg-[#F4F4F0] px-4 py-3 text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-white"
+            >
+              DASHBOARD
             </Link>
           </div>
+
+          {/* MOBILE RIGHT */}
+          <div className="flex items-center gap-2 md:hidden">
+
+            <Link
+              href="/dashboard"
+              className="flex h-10 items-center border border-[#003B73]/10 bg-[#F4F4F0] px-3 text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]"
+            >
+              DASHBOARD
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenu((value) => !value)}
+              className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73] transition hover:bg-[#F4F4F0]"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenu}
+            >
+              {mobileMenu ? (
+                <X size={17} />
+              ) : (
+                <Menu size={17} />
+              )}
+            </button>
+
+          </div>
         </div>
+
+        {/* MOBILE MENU */}
+        {mobileMenu && (
+          <div className="border-t border-[#003B73]/10 bg-white px-5 py-5 md:hidden">
+
+            <nav className="space-y-1">
+
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <LayoutDashboard size={15} />
+                OVERVIEW
+              </Link>
+
+              <Link
+                href="/application"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <Package size={15} />
+                GET $DNGT
+              </Link>
+
+              <Link
+                href="/tokenomics"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 bg-[#F4F4F0] px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]"
+              >
+                <ShieldCheck size={15} />
+                TOKENOMICS
+
+                <span className="ml-auto h-2 w-2 bg-[#F5E900]" />
+              </Link>
+
+              <Link
+                href="/dashboard/airdrop"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <Sparkles size={15} />
+                AIRDROP
+              </Link>
+
+              <Link
+                href="/merch"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <ShoppingBag size={15} />
+                MERCH
+              </Link>
+
+            </nav>
+
+          </div>
+        )}
       </header>
 
       {/* ===================================================
@@ -291,6 +419,7 @@ export default function TransparencyPage() {
       =================================================== */}
 
       <section className="relative overflow-hidden bg-[#003B73] px-5 py-20 text-white sm:px-8 md:py-28 lg:px-10">
+
         <div
           className="absolute right-[-80px] top-[-80px] h-72 w-72 rotate-12 bg-[#F5E900]"
           aria-hidden="true"
@@ -302,6 +431,7 @@ export default function TransparencyPage() {
         />
 
         <div className="relative mx-auto max-w-7xl">
+
           <LiveBadge />
 
           <h1 className="mt-8 max-w-5xl text-6xl font-black leading-[0.84] tracking-[-0.07em] sm:text-7xl md:text-8xl lg:text-[8.5rem]">
@@ -316,6 +446,7 @@ export default function TransparencyPage() {
           </p>
 
           <div className="mt-10 flex flex-wrap gap-3">
+
             <a
               href="#live"
               className="inline-flex items-center gap-2 bg-[#F5E900] px-5 py-4 text-[9px] font-black tracking-[0.15em] text-[#003B73]"
@@ -331,9 +462,11 @@ export default function TransparencyPage() {
               VIEW ON-CHAIN
               <ChevronRight size={14} />
             </a>
+
           </div>
 
           <div className="mt-16 grid gap-6 border-t border-white/10 pt-8 sm:grid-cols-2 lg:grid-cols-4">
+
             <div>
               <div className="text-4xl font-black tracking-[-0.06em]">
                 4.1B
@@ -373,6 +506,7 @@ export default function TransparencyPage() {
                 TRADING OPENS
               </div>
             </div>
+
           </div>
         </div>
       </section>
@@ -386,8 +520,11 @@ export default function TransparencyPage() {
         className="scroll-mt-20 bg-[#F5E900] px-5 py-16 sm:px-8 md:py-24 lg:px-10"
       >
         <div className="mx-auto max-w-7xl">
+
           <div className="flex flex-col gap-6 border-b border-[#003B73]/15 pb-8 md:flex-row md:items-end md:justify-between">
+
             <div>
+
               <div className="flex items-center gap-3">
                 <Radio size={17} />
 
@@ -401,9 +538,11 @@ export default function TransparencyPage() {
                 <br />
                 RIGHT NOW.
               </h2>
+
             </div>
 
             <div className="text-right">
+
               <div className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/45">
                 LAST UPDATED
               </div>
@@ -411,17 +550,21 @@ export default function TransparencyPage() {
               <div className="mt-2 text-xs font-black">
                 {liveData.lastUpdated}
               </div>
+
             </div>
+
           </div>
 
           {/* MARKET */}
 
           <div className="mt-10">
+
             <div className="mb-4 text-[9px] font-black tracking-[0.2em]">
               MARKET
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+
               <DataCard
                 label="$DNGT PRICE"
                 value={liveData.currentPrice}
@@ -452,17 +595,20 @@ export default function TransparencyPage() {
                 value={liveData.holders}
                 sub="ON-CHAIN HOLDERS"
               />
+
             </div>
           </div>
 
           {/* PRIMARY SALE */}
 
           <div className="mt-12">
+
             <div className="mb-4 text-[9px] font-black tracking-[0.2em]">
               PRIMARY SALE
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
               <DataCard
                 label="TOKENS SOLD"
                 value={liveData.primaryTokensSold}
@@ -486,17 +632,20 @@ export default function TransparencyPage() {
                 value={liveData.fundsRaised}
                 sub="PRIMARY SALE"
               />
+
             </div>
           </div>
 
           {/* SUPPLY */}
 
           <div className="mt-12">
+
             <div className="mb-4 text-[9px] font-black tracking-[0.2em]">
               TOKEN SUPPLY
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
+
               <DataCard
                 label="TOTAL SUPPLY"
                 value="4.1B"
@@ -514,6 +663,7 @@ export default function TransparencyPage() {
                 value={liveData.lockedSupply}
                 sub="NON-TRANSFERABLE"
               />
+
             </div>
           </div>
 
@@ -521,6 +671,7 @@ export default function TransparencyPage() {
             <span className="h-2 w-2 animate-pulse rounded-full bg-[#22C55E]" />
             LIVE DATA FEED
           </div>
+
         </div>
       </section>
 
@@ -533,7 +684,9 @@ export default function TransparencyPage() {
         className="scroll-mt-20 bg-[#0057A8] px-5 py-20 text-white sm:px-8 md:py-28 lg:px-10"
       >
         <div className="mx-auto max-w-7xl">
+
           <div className="max-w-3xl">
+
             <div className="text-[9px] font-black tracking-[0.2em] text-[#F5E900]">
               ON-CHAIN TRANSPARENCY
             </div>
@@ -552,11 +705,11 @@ export default function TransparencyPage() {
               Public contracts and project wallets can be independently
               verified on the Base blockchain.
             </p>
+
           </div>
 
-          {/* CONTRACTS */}
-
           <div className="mt-12 grid gap-3 md:grid-cols-2">
+
             <OnChainCard
               label="TOKEN CONTRACT"
               address={CONTRACTS.token}
@@ -577,8 +730,8 @@ export default function TransparencyPage() {
               label="TEAM WALLET"
               address={CONTRACTS.team}
             />
-          </div>
 
+          </div>
 
         </div>
       </section>
@@ -592,7 +745,9 @@ export default function TransparencyPage() {
         className="scroll-mt-20 px-5 py-20 sm:px-8 md:py-28 lg:px-10"
       >
         <div className="mx-auto max-w-7xl">
+
           <div className="max-w-3xl">
+
             <div className="text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
               TOKENOMICS
             </div>
@@ -606,18 +761,22 @@ export default function TransparencyPage() {
             <p className="mt-7 max-w-2xl text-base leading-relaxed text-[#003B73]/55">
               The $DNGT supply is fixed at 4.1 billion tokens.
             </p>
+
           </div>
 
           <div className="mt-12 grid gap-3 lg:grid-cols-[0.7fr_1.3fr]">
+
             {/* TOTAL */}
 
             <div className="relative overflow-hidden bg-[#003B73] p-8 text-white md:p-10">
+
               <div
                 className="absolute -right-16 -top-16 h-44 w-44 rotate-12 bg-[#F5E900]"
                 aria-hidden="true"
               />
 
               <div className="relative">
+
                 <div className="text-[9px] font-black tracking-[0.2em] text-[#F5E900]">
                   TOTAL SUPPLY
                 </div>
@@ -631,28 +790,34 @@ export default function TransparencyPage() {
                 </div>
 
                 <div className="mt-12 flex items-center gap-3 border-t border-white/10 pt-6">
+
                   <Check size={16} className="text-[#F5E900]" />
 
                   <span className="text-xs font-bold">
                     Fixed maximum supply
                   </span>
+
                 </div>
+
               </div>
             </div>
 
             {/* ALLOCATION */}
 
             <div className="space-y-3">
+
               {allocation.map((item) => (
                 <div
                   key={item.title}
                   className="grid gap-4 border border-[#003B73]/10 bg-white p-5 transition-transform hover:-translate-y-1 md:grid-cols-[80px_100px_1fr] md:items-center md:p-6"
                 >
+
                   <div className="text-3xl font-black tracking-[-0.05em] text-[#0057A8]">
                     {item.percentage}
                   </div>
 
                   <div>
+
                     <div className="text-xl font-black tracking-[-0.04em]">
                       {item.tokens}
                     </div>
@@ -660,9 +825,11 @@ export default function TransparencyPage() {
                     <div className="mt-1 text-[7px] font-black tracking-[0.15em] text-[#003B73]/40">
                       TOKENS
                     </div>
+
                   </div>
 
                   <div>
+
                     <div className="text-[9px] font-black tracking-[0.16em]">
                       {item.title}
                     </div>
@@ -670,15 +837,17 @@ export default function TransparencyPage() {
                     <p className="mt-2 text-sm leading-relaxed text-[#003B73]/55">
                       {item.description}
                     </p>
+
                   </div>
+
                 </div>
               ))}
+
             </div>
+
           </div>
         </div>
       </section>
-
-
 
       {/* ===================================================
           VERIFICATION
@@ -686,7 +855,9 @@ export default function TransparencyPage() {
 
       <section className="px-5 py-20 sm:px-8 md:py-28 lg:px-10">
         <div className="mx-auto max-w-5xl">
+
           <div className="rotate-[-1deg] border-2 border-[#003B73] bg-white p-8 shadow-[8px_8px_0_#F5E900] md:p-12">
+
             <div className="text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
               VERIFY EVERYTHING
             </div>
@@ -708,6 +879,7 @@ export default function TransparencyPage() {
             </p>
 
             <div className="mt-10 grid gap-3 sm:grid-cols-3">
+
               {[
                 ["SALE", "PAYMENT + BACKEND RECORDS"],
                 ["SUPPLY", "SMART CONTRACT"],
@@ -726,7 +898,9 @@ export default function TransparencyPage() {
                   </div>
                 </div>
               ))}
+
             </div>
+
           </div>
         </div>
       </section>
@@ -737,12 +911,15 @@ export default function TransparencyPage() {
 
       <section className="bg-[#F5E900] px-5 py-20 sm:px-8 md:py-24 lg:px-10">
         <div className="mx-auto max-w-4xl">
+
           <div className="flex items-center gap-3">
+
             <ShieldCheck size={20} />
 
             <span className="text-[9px] font-black tracking-[0.2em]">
               IMPORTANT DISCLOSURE
             </span>
+
           </div>
 
           <h2 className="mt-6 text-4xl font-black leading-[0.9] tracking-[-0.05em] md:text-6xl">
@@ -752,6 +929,7 @@ export default function TransparencyPage() {
           </h2>
 
           <div className="mt-8 space-y-4 text-sm leading-relaxed text-[#003B73]/65">
+
             <p>
               $DNGT is an independent meme token inspired by the Dangote
               Refinery IPO and Nigerian internet culture.
@@ -777,6 +955,7 @@ export default function TransparencyPage() {
               Nothing on this website guarantees profit, future value,
               liquidity or trading performance.
             </p>
+
           </div>
         </div>
       </section>
@@ -786,9 +965,13 @@ export default function TransparencyPage() {
       =================================================== */}
 
       <footer className="bg-[#003B73] px-5 py-12 text-white sm:px-8 lg:px-10">
+
         <div className="mx-auto max-w-7xl">
+
           <div className="flex flex-col gap-10 md:flex-row md:items-end md:justify-between">
+
             <div>
+
               <Image
                 src="/dngt-footer-logo.png"
                 alt="DNGT"
@@ -802,9 +985,11 @@ export default function TransparencyPage() {
                 <br />
                 WE TURNED IT INTO A MEME.
               </p>
+
             </div>
 
             <div className="flex flex-wrap gap-x-7 gap-y-4">
+
               <Link
                 href="/"
                 className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
@@ -820,10 +1005,17 @@ export default function TransparencyPage() {
               </Link>
 
               <Link
-                href="/transparency"
+                href="/tokenomics"
                 className="text-[8px] font-black tracking-[0.16em] text-[#F5E900]"
               >
-                TRANSPARENCY
+                TOKENOMICS
+              </Link>
+
+              <Link
+                href="/merch"
+                className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
+              >
+                MERCH
               </Link>
 
               <a
@@ -843,19 +1035,29 @@ export default function TransparencyPage() {
               >
                 TELEGRAM
               </a>
+
             </div>
           </div>
 
           <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-[7px] font-black tracking-[0.16em] text-white/25 sm:flex-row sm:items-center sm:justify-between">
-            <span>© 2026 DNGT. ALL RIGHTS RESERVED.</span>
+
+            <span>
+              © 2026 DNGT. ALL RIGHTS RESERVED.
+            </span>
 
             <span className="flex items-center gap-2">
+
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22C55E]" />
+
               LIVE TRANSPARENCY
+
             </span>
+
           </div>
+
         </div>
       </footer>
+
     </main>
   );
 }

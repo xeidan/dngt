@@ -2,11 +2,16 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useState, type ReactNode } from "react";
+
 import {
   ArrowDownRight,
   ArrowRight,
+  LayoutDashboard,
+  Menu,
   ShoppingBag,
   Star,
+  X,
 } from "lucide-react";
 
 const products = [
@@ -46,78 +51,160 @@ const ticker = [
 ];
 
 export default function MerchPage() {
+  const [mobileMenu, setMobileMenu] = useState(false);
+
   return (
     <main className="min-h-screen bg-[#F4F4F0] text-[#003B73]">
-      {/* NAV */}
+      {/* ------------------------------------------------------------------ */}
+      {/* NAVBAR                                                             */}
+      {/* ------------------------------------------------------------------ */}
+
       <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-[#F4F4F0]/95 backdrop-blur">
-        <div className="mx-auto flex h-20 max-w-[1500px] items-center justify-between px-5 md:px-8 lg:px-12">
-          <Link href="/" className="flex items-center">
-            <Image
+        <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 md:px-8">
+          {/* LOGO */}
+          <Link
+            href="/dashboard"
+            className="flex shrink-0 items-center"
+          >
+            <img
               src="/dngt-header-logo.png"
               alt="DNGT"
-              width={150}
-              height={50}
-              className="h-auto w-[85px] md:w-[95px]"
-              priority
+              className="h-14 w-auto"
             />
           </Link>
 
-          <nav className="hidden items-center gap-8 lg:flex">
-            <Link
-              href="/"
-              className="text-[9px] font-black tracking-[0.18em] hover:text-[#0057A8]"
-            >
-              HOME
-            </Link>
+          {/* DESKTOP NAV */}
+          <nav className="hidden items-center gap-7 lg:flex">
+            <SiteNavLink href="/dashboard">
+              OVERVIEW
+            </SiteNavLink>
 
-            <Link
-              href="/#what-is-this"
-              className="text-[9px] font-black tracking-[0.18em] hover:text-[#0057A8]"
-            >
-              WHAT IS THIS?
-            </Link>
-
-            <Link
-              href="/#community"
-              className="text-[9px] font-black tracking-[0.18em] hover:text-[#0057A8]"
-            >
-              COMMUNITY
-            </Link>
-
-            <span className="h-4 w-px bg-[#003B73]/15" />
-
-            <Link
-              href="/dashboard"
-              className="text-[9px] font-black tracking-[0.18em] hover:text-[#0057A8]"
-            >
-              LOGIN
-            </Link>
-
-            <Link
-              href="/application"
-              className="flex items-center gap-2 bg-[#003B73] px-5 py-3 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
-            >
+            <SiteNavLink href="/application">
               GET $DNGT
-              <ArrowRight size={13} />
-            </Link>
+            </SiteNavLink>
+
+            <SiteNavLink href="/tokenomics">
+              TOKENOMICS
+            </SiteNavLink>
+
+            <SiteNavLink href="/dashboard/airdrop">
+              AIRDROP
+            </SiteNavLink>
+
+            {/* ACTIVE PAGE */}
+            <SiteNavLink
+              href="/merch"
+              active
+              icon={<ShoppingBag size={13} />}
+            >
+              MERCH
+            </SiteNavLink>
           </nav>
 
+          {/* DESKTOP DASHBOARD */}
           <Link
-            href="#shop"
-            className="flex items-center gap-2 bg-[#F5E900] px-4 py-3 text-[9px] font-black tracking-[0.16em] lg:hidden"
+            href="/dashboard"
+            className="hidden h-10 items-center border border-[#003B73]/15 bg-[#F4F4F0] px-6 text-[8px] font-black tracking-[0.16em] text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-white lg:flex"
           >
-            <ShoppingBag size={14} />
-            SHOP
+            DASHBOARD
           </Link>
+
+          {/* MOBILE CONTROLS */}
+          <div className="flex items-center gap-2 lg:hidden">
+            <Link
+              href="/dashboard"
+              className="flex h-9 items-center bg-[#003B73] px-3 text-[8px] font-black tracking-[0.12em] text-white"
+            >
+              DASHBOARD
+            </Link>
+
+            <button
+              type="button"
+              onClick={() =>
+                setMobileMenu((value) => !value)
+              }
+              aria-label={
+                mobileMenu ? "Close menu" : "Open menu"
+              }
+              aria-expanded={mobileMenu}
+              className="flex h-9 w-9 items-center justify-center border border-[#003B73]/15 bg-white"
+            >
+              {mobileMenu ? (
+                <X size={17} />
+              ) : (
+                <Menu size={17} />
+              )}
+            </button>
+          </div>
         </div>
+
+        {/* MOBILE MENU */}
+        {mobileMenu && (
+          <div className="border-t border-[#003B73]/10 bg-white lg:hidden">
+            <div className="mx-auto max-w-7xl px-5 py-4 md:px-8">
+              <div className="grid gap-1">
+                <MobileSiteNavLink
+                  href="/dashboard"
+                  onClick={() => setMobileMenu(false)}
+                >
+                  OVERVIEW
+                </MobileSiteNavLink>
+
+                <MobileSiteNavLink
+                  href="/application"
+                  onClick={() => setMobileMenu(false)}
+                >
+                  GET $DNGT
+                </MobileSiteNavLink>
+
+                <MobileSiteNavLink
+                  href="/tokenomics"
+                  onClick={() => setMobileMenu(false)}
+                >
+                  TOKENOMICS
+                </MobileSiteNavLink>
+
+                <MobileSiteNavLink
+                  href="/dashboard/airdrop"
+                  onClick={() => setMobileMenu(false)}
+                >
+                  AIRDROP
+                </MobileSiteNavLink>
+
+                <MobileSiteNavLink
+                  href="/merch"
+                  active
+                  icon={<ShoppingBag size={14} />}
+                  onClick={() => setMobileMenu(false)}
+                >
+                  MERCH
+                </MobileSiteNavLink>
+
+                <div className="my-2 h-px bg-[#003B73]/10" />
+
+                <MobileSiteNavLink
+                  href="/dashboard"
+                  icon={<LayoutDashboard size={14} />}
+                  onClick={() => setMobileMenu(false)}
+                >
+                  BACK TO DASHBOARD
+                </MobileSiteNavLink>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* MARQUEE */}
+      {/* ------------------------------------------------------------------ */}
+      {/* MARQUEE                                                            */}
+      {/* ------------------------------------------------------------------ */}
+
       <div className="overflow-hidden bg-[#F5E900] text-[#003B73]">
         <div
           className="flex min-w-max"
           style={{
-            animation: "dngt-merch-marquee 22s linear infinite",
+            animation:
+              "dngt-merch-marquee 22s linear infinite",
           }}
         >
           {[...ticker, ...ticker].map((item, index) => (
@@ -126,6 +213,7 @@ export default function MerchPage() {
               className="flex shrink-0 items-center gap-5 border-r border-[#003B73]/15 px-7 py-4"
             >
               <Star size={11} fill="currentColor" />
+
               <span className="text-[9px] font-black tracking-[0.2em]">
                 {item}
               </span>
@@ -134,16 +222,20 @@ export default function MerchPage() {
         </div>
       </div>
 
-      {/* HERO */}
+      {/* ------------------------------------------------------------------ */}
+      {/* HERO                                                               */}
+      {/* ------------------------------------------------------------------ */}
+
       <section className="relative overflow-hidden bg-[#003B73] text-white">
         <div className="absolute -right-20 top-[-80px] select-none text-[260px] font-black leading-none text-white/[0.035] md:text-[420px]">
           $
         </div>
 
-        <div className="mx-auto grid max-w-[1500px] gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-[0.85fr_1.15fr] lg:px-12 lg:py-32">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:px-8 md:py-28 lg:grid-cols-[0.85fr_1.15fr] lg:py-32">
           <div className="relative z-10 flex flex-col justify-center">
             <div className="mb-8 inline-flex w-fit items-center gap-3 border border-[#F5E900]/30 bg-[#F5E900]/10 px-4 py-2">
               <span className="h-2 w-2 rounded-full bg-[#F5E900]" />
+
               <span className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
                 DNGT MERCH · DROP 01
               </span>
@@ -154,12 +246,15 @@ export default function MerchPage() {
               <br />
               THE
               <br />
-              <span className="text-[#F5E900]">MEME.</span>
+              <span className="text-[#F5E900]">
+                MEME.
+              </span>
             </h1>
 
             <p className="mt-10 max-w-md text-sm leading-7 text-white/60 md:text-base">
-              DNGT is leaving the screen. Limited internet-native pieces for
-              people who were here when it happened.
+              DNGT is leaving the screen. Limited
+              internet-native pieces for people who were here
+              when it happened.
             </p>
 
             <div className="mt-10 flex flex-wrap gap-3">
@@ -168,17 +263,18 @@ export default function MerchPage() {
                 className="group flex items-center gap-3 bg-[#F5E900] px-6 py-4 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:bg-white"
               >
                 SHOP THE DROP
+
                 <ArrowDownRight
                   size={15}
-                  className="transition-transform group-hover:translate-y-1 group-hover:translate-x-1"
+                  className="transition-transform group-hover:translate-x-1 group-hover:translate-y-1"
                 />
               </Link>
 
               <Link
-                href="/"
+                href="/dashboard"
                 className="flex items-center gap-3 border border-white/20 px-6 py-4 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-white/10"
               >
-                BACK TO DNGT
+                BACK TO DASHBOARD
               </Link>
             </div>
           </div>
@@ -206,6 +302,7 @@ export default function MerchPage() {
               <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
                 DROP 01
               </div>
+
               <div className="mt-1 text-sm font-black text-white">
                 VERY SERIOUS BUSINESS.
               </div>
@@ -218,39 +315,53 @@ export default function MerchPage() {
         </div>
       </section>
 
-      {/* INTRO */}
+      {/* ------------------------------------------------------------------ */}
+      {/* INTRO                                                              */}
+      {/* ------------------------------------------------------------------ */}
+
       <section className="border-b border-[#003B73]/10 bg-white">
-        <div className="mx-auto grid max-w-[1500px] gap-10 px-5 py-16 md:px-8 md:py-20 lg:grid-cols-[0.8fr_1.2fr] lg:px-12">
+        <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 md:px-8 md:py-20 lg:grid-cols-[0.8fr_1.2fr]">
           <div>
             <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
               THE DROP
             </div>
+
             <h2 className="mt-4 text-[clamp(2.8rem,6vw,6rem)] font-black leading-[0.82] tracking-[-0.065em]">
               NO
               <br />
               CORPORATE
               <br />
-              <span className="text-[#0057A8]">MERCH.</span>
+              <span className="text-[#0057A8]">
+                MERCH.
+              </span>
             </h2>
           </div>
 
           <div className="flex max-w-2xl flex-col justify-end">
             <p className="text-xl font-bold leading-relaxed tracking-tight md:text-3xl">
-              This is what happens when an internet joke gets a wardrobe.
+              This is what happens when an internet joke
+              gets a wardrobe.
             </p>
 
             <p className="mt-6 text-sm leading-7 text-[#003B73]/55 md:text-base">
-              DNGT merch is designed around the same visual language as the
-              project: bold, slightly ridiculous, highly intentional and made
-              to look good outside the internet.
+              DNGT merch is designed around the same visual
+              language as the project: bold, slightly
+              ridiculous, highly intentional and made to look
+              good outside the internet.
             </p>
           </div>
         </div>
       </section>
 
-      {/* SHOP */}
-      <section id="shop" className="scroll-mt-20 bg-[#F4F4F0]">
-        <div className="mx-auto max-w-[1500px] px-5 py-20 md:px-8 md:py-28 lg:px-12">
+      {/* ------------------------------------------------------------------ */}
+      {/* SHOP                                                               */}
+      {/* ------------------------------------------------------------------ */}
+
+      <section
+        id="shop"
+        className="scroll-mt-20 bg-[#F4F4F0]"
+      >
+        <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
           <div className="mb-12 flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
               <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
@@ -262,7 +373,9 @@ export default function MerchPage() {
                 <br />
                 YOUR
                 <br />
-                <span className="text-[#0057A8]">UNIFORM.</span>
+                <span className="text-[#0057A8]">
+                  UNIFORM.
+                </span>
               </h2>
             </div>
 
@@ -315,6 +428,7 @@ export default function MerchPage() {
                       <h3 className="text-[10px] font-black tracking-[0.14em]">
                         {product.name}
                       </h3>
+
                       <p className="mt-2 text-[9px] font-bold text-[#003B73]/40">
                         DNGT · DROP 01
                       </p>
@@ -325,7 +439,10 @@ export default function MerchPage() {
                     </span>
                   </div>
 
-                  <button className="mt-5 flex w-full items-center justify-between border-t border-[#003B73]/10 pt-4 text-[8px] font-black tracking-[0.16em] transition hover:text-[#0057A8]">
+                  <button
+                    type="button"
+                    className="mt-5 flex w-full items-center justify-between border-t border-[#003B73]/10 pt-4 text-[8px] font-black tracking-[0.16em] transition hover:text-[#0057A8]"
+                  >
                     VIEW PIECE
                     <ArrowRight size={13} />
                   </button>
@@ -336,9 +453,12 @@ export default function MerchPage() {
         </div>
       </section>
 
-      {/* STATEMENT */}
+      {/* ------------------------------------------------------------------ */}
+      {/* STATEMENT                                                          */}
+      {/* ------------------------------------------------------------------ */}
+
       <section className="overflow-hidden bg-[#F5E900] text-[#003B73]">
-        <div className="mx-auto max-w-[1500px] px-5 py-20 md:px-8 md:py-28 lg:px-12">
+        <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
           <div className="grid items-center gap-12 lg:grid-cols-[1.2fr_0.8fr]">
             <div>
               <div className="text-[8px] font-black tracking-[0.2em]">
@@ -350,7 +470,9 @@ export default function MerchPage() {
                 <br />
                 PEOPLE
                 <br />
-                <span className="text-white">ONLY.</span>
+                <span className="text-white">
+                  ONLY.
+                </span>
               </h2>
             </div>
 
@@ -377,9 +499,12 @@ export default function MerchPage() {
         </div>
       </section>
 
-      {/* COMMUNITY CTA */}
+      {/* ------------------------------------------------------------------ */}
+      {/* COMMUNITY CTA                                                      */}
+      {/* ------------------------------------------------------------------ */}
+
       <section className="bg-white">
-        <div className="mx-auto max-w-[1500px] px-5 py-20 text-center md:px-8 md:py-28 lg:px-12">
+        <div className="mx-auto max-w-7xl px-5 py-20 text-center md:px-8 md:py-28">
           <div className="mx-auto max-w-4xl">
             <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
               LAST THING
@@ -388,12 +513,14 @@ export default function MerchPage() {
             <h2 className="mt-5 text-[clamp(3.5rem,9vw,9rem)] font-black leading-[0.76] tracking-[-0.08em]">
               SEE YOU
               <br />
-              <span className="text-[#0057A8]">OUTSIDE.</span>
+              <span className="text-[#0057A8]">
+                OUTSIDE.
+              </span>
             </h2>
 
             <p className="mx-auto mt-8 max-w-lg text-sm leading-7 text-[#003B73]/50 md:text-base">
-              Buy the token. Join the community. Wear the joke. Tell everyone
-              you were early.
+              Buy the token. Join the community. Wear the
+              joke. Tell everyone you were early.
             </p>
 
             <div className="mt-10 flex flex-wrap justify-center gap-3">
@@ -402,6 +529,7 @@ export default function MerchPage() {
                 className="group flex items-center gap-3 bg-[#003B73] px-7 py-4 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
               >
                 GET $DNGT
+
                 <ArrowRight
                   size={14}
                   className="transition-transform group-hover:translate-x-1"
@@ -421,9 +549,12 @@ export default function MerchPage() {
         </div>
       </section>
 
-      {/* FOOTER */}
+      {/* ------------------------------------------------------------------ */}
+      {/* FOOTER                                                             */}
+      {/* ------------------------------------------------------------------ */}
+
       <footer className="bg-[#003B73] text-white">
-        <div className="mx-auto max-w-[1500px] px-5 py-14 md:px-8 md:py-16 lg:px-12">
+        <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-16">
           <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.4fr_0.6fr_0.6fr]">
             <div>
               <Image
@@ -462,10 +593,24 @@ export default function MerchPage() {
                 </Link>
 
                 <Link
+                  href="/application"
+                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 hover:text-white"
+                >
+                  GET $DNGT
+                </Link>
+
+                <Link
                   href="/tokenomics"
                   className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 hover:text-white"
                 >
                   TOKENOMICS
+                </Link>
+
+                <Link
+                  href="/dashboard/airdrop"
+                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 hover:text-white"
+                >
+                  AIRDROP
                 </Link>
 
                 <Link
@@ -537,5 +682,83 @@ export default function MerchPage() {
         }
       `}</style>
     </main>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* NAVIGATION                                                                 */
+/* -------------------------------------------------------------------------- */
+
+function SiteNavLink({
+  href,
+  children,
+  icon,
+  active = false,
+}: {
+  href: string;
+  children: ReactNode;
+  icon?: ReactNode;
+  active?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={`group relative flex items-center gap-1.5 text-[9px] font-black tracking-[0.16em] transition ${
+        active
+          ? "text-[#003B73]"
+          : "text-[#003B73]/50 hover:text-[#003B73]"
+      }`}
+    >
+      {icon}
+      {children}
+
+      <span
+        className={`absolute -bottom-[22px] left-0 h-[2px] bg-[#F5E900] transition-all ${
+          active
+            ? "w-full"
+            : "w-0 group-hover:w-full"
+        }`}
+      />
+    </Link>
+  );
+}
+
+function MobileSiteNavLink({
+  href,
+  children,
+  icon,
+  active = false,
+  onClick,
+}: {
+  href: string;
+  children: ReactNode;
+  icon?: ReactNode;
+  active?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={`flex items-center justify-between border px-4 py-3 text-[9px] font-black tracking-[0.15em] transition ${
+        active
+          ? "border-[#003B73]/10 bg-[#F5E900]/15 text-[#003B73]"
+          : "border-transparent text-[#003B73]/60 hover:border-[#003B73]/10 hover:bg-[#F7F7F2]"
+      }`}
+    >
+      <span className="flex items-center gap-2">
+        {icon}
+        {children}
+      </span>
+
+      <ArrowRight
+        size={13}
+        className={
+          active
+            ? "text-[#003B73]"
+            : "text-[#003B73]/25"
+        }
+      />
+    </Link>
   );
 }

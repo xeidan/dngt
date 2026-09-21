@@ -452,8 +452,8 @@ export default function DashboardPage() {
             />
 
             <DashboardNavLink
-              href="/dashboard/buy"
-              label="BUY $DNGT"
+              href="/application"
+              label="GET $DNGT"
             />
 
             <DashboardNavLink
@@ -610,11 +610,11 @@ export default function DashboardPage() {
               />
 
               <MobileNavLink
-                href="/dashboard/buy"
+                href="/application"
                 icon={
                   <Package size={15} />
                 }
-                label="BUY $DNGT"
+                label="GET $DNGT"
               />
 
               <MobileNavLink
@@ -720,11 +720,10 @@ export default function DashboardPage() {
             </Link>
 
             <Link
-              href="/dashboard/buy"
+              href="/application"
               className="group flex h-12 items-center justify-center gap-3 bg-[#003B73] px-6 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
             >
-              BUY MORE $DNGT
-
+              GET MORE $DNGT
               <ArrowRight
                 size={14}
                 className="transition-transform group-hover:translate-x-1"

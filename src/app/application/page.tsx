@@ -1,25 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  useSyncExternalStore,
+} from "react";
+
+import {
+  LayoutDashboard,
+  Menu,
+  Package,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  X,
+} from "lucide-react";
+
 import { appKit } from "@/lib/web3/appkit";
-import { useAccount, useSwitchChain } from "wagmi";
+
+import {
+  useAccount,
+  useSwitchChain,
+  useWaitForTransactionReceipt,
+  useWriteContract,
+} from "wagmi";
+
 import { dngtChain } from "@/lib/web3/config";
-
-type InputMode = "NGN" | "USDC";
-
-type PurchaseQuote = {
-  id: string;
-  quoteReference?: string;
-  inputMode?: InputMode;
-  inputAmount?: number;
-  fxRateNgnPerUsdc?: number;
-  amountNgn: number;
-  amountUsdc: number;
-  tokenPriceNgn: number;
-  tokenAmount: number;
-  expiresAt: string;
-  status: string;
-};
+import { parseUnits } from "viem";
 
 type QuoteResponse = {
   success?: boolean;
@@ -27,20 +39,36 @@ type QuoteResponse = {
   quote?: PurchaseQuote;
 };
 
+type PaymentSession = {
+  id: string;
+  quoteId: string;
+  walletAddress: string;
+  network: string;
+  tokenSymbol: string;
+  tokenContract: `0x${string}`;
+  expectedAmountUsdc: number | string;
+  recipientAddress: `0x${string}`;
+  status: string;
+};
+
 type PaymentResponse = {
   success?: boolean;
   error?: string;
-  payment?: {
-    id: string;
-    quoteId: string;
-    walletAddress: string;
-    network: string;
-    tokenSymbol: string;
-    tokenContract: string;
-    expectedAmountUsdc: number | string;
-    status: string;
-  };
+  payment?: PaymentSession;
 };
+
+const USDC_ABI = [
+  {
+    type: "function",
+    name: "transfer",
+    stateMutability: "nonpayable",
+    inputs: [
+      { name: "to", type: "address" },
+      { name: "value", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "bool" }],
+  },
+] as const;
 
 const TOKEN_PRICE_NGN = 5.25;
 const MINIMUM_PURCHASE_NGN = 5_250;
@@ -72,7 +100,6 @@ function isValidNumericInput(value: string) {
 }
 
 export default function ApplicationPage() {
-  const [mounted, setMounted] = useState(false);
   const [inputMode, setInputMode] = useState<InputMode>("NGN");
   const [inputValue, setInputValue] = useState("");
   const [fxRate, setFxRate] = useState(DISPLAY_USDC_NGN_RATE);
@@ -84,11 +111,42 @@ export default function ApplicationPage() {
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [notice, setNotice] = useState("");
+  const [paymentComplete, setPaymentComplete] = useState(false);
+  const mounted = useSyncExternalStore(
+  () => () => {},
+  () => true,
+  () => false,
+);
+const [mobileMenu, setMobileMenu] = useState(false);
 
   const { address, isConnected, chainId } = useAccount();
   const { switchChain, isPending: switchingChain } = useSwitchChain();
 
-  useEffect(() => setMounted(true), []);
+  const {
+    writeContractAsync,
+    isPending: walletPaymentPending,
+  } = useWriteContract();
+
+  const [paymentSession, setPaymentSession] =
+    useState<PaymentSession | null>(null);
+
+  const [paymentTxHash, setPaymentTxHash] =
+    useState<`0x${string}` | undefined>();
+
+  const [verifyingPayment, setVerifyingPayment] =
+    useState(false);
+
+  const verificationInFlight = useRef(false);
+
+  const {
+    isLoading: transactionConfirming,
+    isSuccess: transactionConfirmed,
+    isError: transactionFailed,
+    error: transactionReceiptError,
+  } = useWaitForTransactionReceipt({
+    hash: paymentTxHash,
+  });
+
 
   useEffect(() => {
     let cancelled = false;
@@ -149,6 +207,13 @@ export default function ApplicationPage() {
   const wrongNetwork =
     mounted && isConnected && chainId !== dngtChain.id;
 
+  const paymentConfirmed =
+    paymentSession?.status === "CONFIRMED";
+
+  const paymentAlreadySubmitted =
+    paymentSession?.status === "SUBMITTED" ||
+    paymentSession?.status === "VERIFYING";
+
   useEffect(() => {
     if (mounted && isConnected && address && quote) {
       setShowReview(true);
@@ -196,11 +261,6 @@ export default function ApplicationPage() {
   }
 
   async function handleGetStarted() {
-    console.log("DNGT: GET STARTED");
-
-  if (!canContinue || quoteLoading) return;
-
-  console.log("DNGT: creating quote");
     if (!canContinue || quoteLoading) return;
 
     setQuoteLoading(true);
@@ -208,6 +268,9 @@ export default function ApplicationPage() {
     setPaymentError("");
     setNotice("");
     setShowReview(false);
+    setPaymentSession(null);
+    setPaymentTxHash(undefined);
+    verificationInFlight.current = false;
 
     try {
       const response = await fetch("/api/purchases/quote", {
@@ -223,20 +286,22 @@ export default function ApplicationPage() {
       const data: QuoteResponse = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Unable to create purchase quote.");
+        throw new Error(
+          data.error || "Unable to create purchase quote.",
+        );
       }
 
       if (!data.quote) {
         throw new Error("Purchase quote was not returned.");
       }
 
-    setQuote(data.quote);
+      setQuote(data.quote);
 
-    if (isConnected && address) {
-      setShowReview(true);
-    } else {
-      await appKit.open();
-    }
+      if (isConnected && address) {
+        setShowReview(true);
+      } else {
+        await appKit.open();
+      }
     } catch (error) {
       setQuoteError(
         error instanceof Error
@@ -257,68 +322,434 @@ export default function ApplicationPage() {
     }
 
     if (chainId !== dngtChain.id) {
-      setPaymentError(`Switch to ${dngtChain.name} before continuing.`);
+      setPaymentError(
+        `Switch to ${dngtChain.name} before continuing.`,
+      );
       return;
     }
 
     setPaymentLoading(true);
     setPaymentError("");
     setNotice("");
+    setPaymentSession(null);
+    setPaymentTxHash(undefined);
+    verificationInFlight.current = false;
 
     try {
-      const response = await fetch("/api/purchases/payment", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          quoteId: quote.id,
-          walletAddress: address,
-        }),
-      });
+      const response = await fetch(
+        "/api/purchases/payment",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          credentials: "include",
+          body: JSON.stringify({
+            quoteId: quote.id,
+            walletAddress: address,
+          }),
+        },
+      );
 
-      const data: PaymentResponse = await response.json();
+      const data: PaymentResponse =
+        await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Unable to create payment session.");
+        throw new Error(
+          data.error ||
+            "Unable to create payment session.",
+        );
       }
 
       if (!data.payment) {
-        throw new Error("Payment session was not returned.");
+        throw new Error(
+          "Payment session was not returned.",
+        );
       }
 
-      setNotice("Payment session created. Your USDC payment step is next.");
-    } catch (error) {
-      setPaymentError(
-        error instanceof Error
-          ? error.message
-          : "Unable to create payment session.",
+      const session = data.payment;
+
+      if (
+        session.status === "CONFIRMED"
+      ) {
+        setPaymentSession(session);
+        setNotice(
+          "This payment has already been confirmed.",
+        );
+        return;
+      }
+
+      if (
+        session.status === "SUBMITTED" ||
+        session.status === "VERIFYING"
+      ) {
+        setPaymentSession(session);
+        setNotice(
+          "This payment has already been submitted. We are verifying it.",
+        );
+        return;
+      }
+
+      setPaymentSession(session);
+
+      const amount = parseUnits(
+        String(session.expectedAmountUsdc),
+        6,
       );
+
+      console.log("DNGT PAYMENT AMOUNT DEBUG", {
+  wallet: address,
+  expectedAmountUsdc: session.expectedAmountUsdc,
+  parsedAmount: amount.toString(),
+  tokenContract: session.tokenContract,
+  recipient: session.recipientAddress,
+  chainId: dngtChain.id,
+});
+
+      setNotice(
+        "Confirm the USDC transfer in your wallet.",
+      );
+
+      const hash = await writeContractAsync({
+        address: session.tokenContract,
+        abi: USDC_ABI,
+        functionName: "transfer",
+        args: [
+          session.recipientAddress,
+          amount,
+        ],
+        chainId: dngtChain.id,
+      });
+
+      setPaymentTxHash(hash);
+
+      setNotice(
+        "Transaction submitted. Waiting for blockchain confirmation...",
+      );
+    } catch (error) {
+      const err = error as {
+        shortMessage?: string;
+        message?: string;
+        code?: number | string;
+      };
+
+      const message =
+        err.shortMessage ||
+        err.message ||
+        "";
+
+      const rejected =
+        err.code === 4001 ||
+        message.toLowerCase().includes("user rejected") ||
+        message.toLowerCase().includes("user denied") ||
+        message.toLowerCase().includes("user cancelled") ||
+        message.toLowerCase().includes("user canceled") ||
+        message.toLowerCase().includes("denied transaction");
+
+      if (rejected) {
+        setPaymentError("Transaction cancelled.");
+        setNotice("");
+      } else {
+        setPaymentError(
+          message || "Unable to start USDC payment.",
+        );
+      }
     } finally {
       setPaymentLoading(false);
     }
   }
 
+  useEffect(() => {
+    if (
+      !transactionFailed ||
+      !paymentTxHash ||
+      verifyingPayment
+    ) {
+      return;
+    }
+
+    setPaymentError(
+      transactionReceiptError?.message ||
+        "The USDC transaction failed or was reverted.",
+    );
+    setNotice("");
+  }, [
+    transactionFailed,
+    paymentTxHash,
+    transactionReceiptError,
+    verifyingPayment,
+  ]);
+
+  useEffect(() => {
+    if (
+      !transactionConfirmed ||
+      !paymentTxHash ||
+      !paymentSession ||
+      verifyingPayment
+    ) {
+      return;
+    }
+
+    const session = paymentSession;
+    const transactionHash = paymentTxHash;
+
+    let cancelled = false;
+
+    async function verifyPayment() {
+      setVerifyingPayment(true);
+      setPaymentError("");
+      setNotice("Transaction confirmed. Verifying payment...");
+
+      try {
+        const response = await fetch(
+          "/api/purchases/payment/verify",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            credentials: "include",
+            body: JSON.stringify({
+              paymentId: session.id,
+              transactionHash,
+            }),
+          },
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.error || "Payment verification failed.",
+          );
+        }
+
+        if (!cancelled) {
+          const tokenAmount = Number(
+            data.settlement?.tokenAmount ??
+              quote?.tokenAmount ??
+              0,
+          );
+
+          setNotice(
+            `Payment confirmed. ${formatTokens(
+              tokenAmount,
+            )} $DNGT has been credited and locked.`,
+          );
+
+          setPaymentComplete(true);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setPaymentError(
+            error instanceof Error
+              ? error.message
+              : "Unable to verify payment.",
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setVerifyingPayment(false);
+        }
+      }
+    }
+
+    verifyPayment();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    transactionConfirmed,
+    paymentTxHash,
+    paymentSession,
+    quote,
+  ]);
+
   function closeReview() {
-    if (paymentLoading) return;
+    if (
+      paymentLoading ||
+      walletPaymentPending ||
+      transactionConfirming ||
+      verifyingPayment
+    ) {
+      return;
+    }
+
     setShowReview(false);
     setPaymentError("");
     setNotice("");
   }
+
+  const paymentBusy =
+    paymentLoading ||
+    walletPaymentPending ||
+    transactionConfirming ||
+    verifyingPayment;
 
   const quickAmounts =
     inputMode === "NGN" ? NGN_QUICK_AMOUNTS : USDC_QUICK_AMOUNTS;
 
   return (
     <main className="min-h-screen w-full overflow-x-hidden bg-[#F4F4F0] text-[#003B73]">
-      <header className="border-b border-[#003B73]/10 bg-[#F4F4F0]">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 md:px-8">
-          <a href="/" className="text-xl font-black tracking-[-0.08em]">
-            DNGT<span className="text-[#F5E900]">.</span>
-          </a>
-          <div className="bg-[#F5E900] px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em]">
-            ₦5.25 / DNGT
+      <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between px-5 md:px-8">
+
+          {/* LOGO */}
+          <Link
+            href="/"
+            className="flex shrink-0 items-center"
+            onClick={() => setMobileMenu(false)}
+          >
+            <Image
+              src="/dngt-header-logo.png"
+              alt="DNGT"
+              width={150}
+              height={150}
+              priority
+              className="h-auto w-[85px] object-contain md:w-[100px]"
+            />
+          </Link>
+
+          {/* DESKTOP NAV */}
+          <nav className="hidden items-center gap-7 lg:flex">
+
+            <Link
+              href="/dashboard"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
+            >
+              OVERVIEW
+            </Link>
+
+            <Link
+              href="/application"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]"
+            >
+              GET $DNGT
+
+              <span className="absolute -bottom-1 left-0 h-[2px] w-full bg-[#F5E900]" />
+            </Link>
+
+            <Link
+              href="/tokenomics"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
+            >
+              TOKENOMICS
+            </Link>
+
+            <Link
+              href="/dashboard/airdrop"
+              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
+            >
+              AIRDROP
+            </Link>
+
+            <Link
+              href="/merch"
+              className="relative flex items-center gap-1.5 py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
+            >
+              <ShoppingBag size={13} strokeWidth={2.5} />
+              MERCH
+            </Link>
+
+          </nav>
+
+          {/* DESKTOP RIGHT */}
+          <div className="hidden items-center gap-3 md:flex">
+
+            <Link
+              href="/dashboard"
+              className="border border-[#003B73]/10 bg-[#F4F4F0] px-4 py-3 text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-white"
+            >
+              DASHBOARD
+            </Link>
+
+          </div>
+
+          {/* MOBILE RIGHT */}
+          <div className="flex items-center gap-2 md:hidden">
+
+            <Link
+              href="/dashboard"
+              className="flex h-10 items-center border border-[#003B73]/10 bg-[#F4F4F0] px-3 text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]"
+            >
+              DASHBOARD
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenu((value) => !value)}
+              className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73] transition hover:bg-[#F4F4F0]"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenu}
+            >
+              {mobileMenu ? (
+                <X size={17} />
+              ) : (
+                <Menu size={17} />
+              )}
+            </button>
+
           </div>
         </div>
+
+        {/* MOBILE MENU */}
+        {mobileMenu && (
+          <div className="border-t border-[#003B73]/10 bg-white px-5 py-5 md:hidden">
+
+            <nav className="space-y-1">
+
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <LayoutDashboard size={15} />
+                OVERVIEW
+              </Link>
+
+              <Link
+                href="/application"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 bg-[#F4F4F0] px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]"
+              >
+                <Package size={15} />
+                GET $DNGT
+
+                <span className="ml-auto h-2 w-2 bg-[#F5E900]" />
+              </Link>
+
+              <Link
+                href="/tokenomics"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <ShieldCheck size={15} />
+                TOKENOMICS
+              </Link>
+
+              <Link
+                href="/dashboard/airdrop"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <Sparkles size={15} />
+                AIRDROP
+              </Link>
+
+              <Link
+                href="/merch"
+                onClick={() => setMobileMenu(false)}
+                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
+              >
+                <ShoppingBag size={15} />
+                MERCH
+              </Link>
+
+            </nav>
+
+          </div>
+        )}
       </header>
 
       <div className="mx-auto w-full max-w-6xl px-5 py-8 md:px-8 md:py-12">
@@ -722,14 +1153,26 @@ export default function ApplicationPage() {
                 !isConnected ||
                 !address ||
                 wrongNetwork ||
-                paymentLoading
+                paymentBusy ||
+                paymentConfirmed ||
+                paymentAlreadySubmitted
               }
               onClick={createPaymentSession}
               className="mt-5 w-full bg-[#F5E900] px-6 py-4 text-sm font-black uppercase tracking-[0.06em] text-[#003B73] transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-[#003B73]/10 disabled:text-[#003B73]/30"
             >
               {paymentLoading
-                ? "SETTING UP PAYMENT..."
-                : "CONTINUE TO PAYMENT"}
+                ? "PREPARING PAYMENT..."
+                : walletPaymentPending
+                  ? "CONFIRM IN WALLET..."
+                  : transactionConfirming
+                    ? "CONFIRMING PAYMENT..."
+                    : verifyingPayment
+                      ? "VERIFYING PAYMENT..."
+                      : paymentConfirmed
+                        ? "PAYMENT CONFIRMED"
+                        : paymentAlreadySubmitted
+                          ? "PAYMENT SUBMITTED"
+                          : "CONTINUE TO PAYMENT"}
             </button>
 
             {/* FOOTER */}
