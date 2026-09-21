@@ -114,7 +114,7 @@ export default function LoginPage() {
       if (!mounted) return;
 
       if (session?.user) {
-        router.replace(nextPath);
+        router.replace("/dashboard");
         return;
       }
 
@@ -219,21 +219,8 @@ export default function LoginPage() {
         return;
       }
 
-      /*
-       * IMPORTANT:
-       * Return the user to the page they originally
-       * requested instead of always forcing /dashboard.
-       *
-       * Example:
-       *
-       * /login?next=/tokenomics
-       *          ↓
-       *       successful login
-       *          ↓
-       * /tokenomics
-       */
-
-      router.replace(nextPath);
+      // After a successful login, always land on the dashboard.
+      router.replace("/dashboard");
     } catch {
       setError(
         "SOMETHING WENT WRONG. PLEASE TRY AGAIN.",

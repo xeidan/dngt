@@ -1008,13 +1008,10 @@ console.log(
   return (
     <main className="min-h-screen bg-[#F4F4F0] text-[#003B73]">
       {/* SHARED APP NAV */}
-      <SiteHeader
-        variant="app"
-        active="application"
-      />
+      <SiteHeader active="application" />
 
       {/* PAGE */}
-      <div className="mx-auto w-full max-w-[1280px] px-5 py-8 md:px-8 md:py-12">
+      <div className="mx-auto w-full max-w-[1280px] px-5 pb-8 pt-[120px] md:px-8 md:pb-12 md:pt-[120px]">
         <div className="mx-auto mb-10 max-w-3xl text-center md:mb-12">
           <p className="mb-3 text-[10px] font-black uppercase tracking-[0.25em] text-[#0057A8]">
             $DNGT PRIMARY SALE

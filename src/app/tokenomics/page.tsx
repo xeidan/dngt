@@ -1,5 +1,6 @@
 "use client";
 
+import SiteHeader from "@/components/site/site-header";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -256,169 +257,13 @@ export default function TransparencyPage() {
           HEADER
       =================================================== */}
 
-      <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
-        <div className="mx-auto flex h-[76px] max-w-[1500px] items-center justify-between px-5 md:px-8">
-
-          {/* LOGO */}
-          <Link
-            href="/"
-            onClick={() => setMobileMenu(false)}
-            className="flex shrink-0 items-center"
-          >
-            <Image
-              src="/dngt-header-logo.png"
-              alt="DNGT"
-              width={150}
-              height={150}
-              priority
-              className="h-auto w-[85px] object-contain md:w-[100px]"
-            />
-          </Link>
-
-          {/* DESKTOP NAV */}
-          <nav className="hidden items-center gap-7 lg:flex">
-
-            <Link
-              href="/dashboard"
-              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
-            >
-              OVERVIEW
-            </Link>
-
-            <Link
-              href="/application"
-              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
-            >
-              GET $DNGT
-            </Link>
-
-            <Link
-              href="/tokenomics"
-              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]"
-            >
-              TOKENOMICS
-
-              <span className="absolute -bottom-1 left-0 h-[2px] w-full bg-[#F5E900]" />
-            </Link>
-
-            <Link
-              href="/dashboard/airdrop"
-              className="relative py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
-            >
-              AIRDROP
-            </Link>
-
-            <Link
-              href="/merch"
-              className="relative flex items-center gap-1.5 py-2 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/60 transition hover:text-[#003B73]"
-            >
-              <ShoppingBag size={13} strokeWidth={2.5} />
-              MERCH
-            </Link>
-
-          </nav>
-
-          {/* DESKTOP RIGHT */}
-          <div className="hidden items-center gap-3 md:flex">
-            <Link
-              href="/dashboard"
-              className="border border-[#003B73]/10 bg-[#F4F4F0] px-4 py-3 text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-white"
-            >
-              DASHBOARD
-            </Link>
-          </div>
-
-          {/* MOBILE RIGHT */}
-          <div className="flex items-center gap-2 md:hidden">
-
-            <Link
-              href="/dashboard"
-              className="flex h-10 items-center border border-[#003B73]/10 bg-[#F4F4F0] px-3 text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]"
-            >
-              DASHBOARD
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => setMobileMenu((value) => !value)}
-              className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 text-[#003B73] transition hover:bg-[#F4F4F0]"
-              aria-label="Toggle navigation menu"
-              aria-expanded={mobileMenu}
-            >
-              {mobileMenu ? (
-                <X size={17} />
-              ) : (
-                <Menu size={17} />
-              )}
-            </button>
-
-          </div>
-        </div>
-
-        {/* MOBILE MENU */}
-        {mobileMenu && (
-          <div className="border-t border-[#003B73]/10 bg-white px-5 py-5 md:hidden">
-
-            <nav className="space-y-1">
-
-              <Link
-                href="/dashboard"
-                onClick={() => setMobileMenu(false)}
-                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
-              >
-                <LayoutDashboard size={15} />
-                OVERVIEW
-              </Link>
-
-              <Link
-                href="/application"
-                onClick={() => setMobileMenu(false)}
-                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
-              >
-                <Package size={15} />
-                GET $DNGT
-              </Link>
-
-              <Link
-                href="/tokenomics"
-                onClick={() => setMobileMenu(false)}
-                className="flex items-center gap-3 border-b border-[#003B73]/5 bg-[#F4F4F0] px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]"
-              >
-                <ShieldCheck size={15} />
-                TOKENOMICS
-
-                <span className="ml-auto h-2 w-2 bg-[#F5E900]" />
-              </Link>
-
-              <Link
-                href="/dashboard/airdrop"
-                onClick={() => setMobileMenu(false)}
-                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
-              >
-                <Sparkles size={15} />
-                AIRDROP
-              </Link>
-
-              <Link
-                href="/merch"
-                onClick={() => setMobileMenu(false)}
-                className="flex items-center gap-3 border-b border-[#003B73]/5 px-3 py-4 text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]/65 transition hover:bg-[#F4F4F0]"
-              >
-                <ShoppingBag size={15} />
-                MERCH
-              </Link>
-
-            </nav>
-
-          </div>
-        )}
-      </header>
+      <SiteHeader active="tokenomics" />
 
       {/* ===================================================
           HERO
       =================================================== */}
 
-      <section className="relative overflow-hidden bg-[#003B73] px-5 py-20 text-white sm:px-8 md:py-28 lg:px-10">
+      <section className="relative overflow-hidden bg-[#003B73] px-5 pb-20 pt-[120px] text-white sm:px-8 md:pb-28 md:pt-[120px] lg:px-10">
 
         <div
           className="absolute right-[-80px] top-[-80px] h-72 w-72 rotate-12 bg-[#F5E900]"

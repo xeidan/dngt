@@ -59,50 +59,11 @@ const products: Product[] = [
   },
 ];
 
-const ticker = [
-  "DNGT MERCH",
-  "DROP 01",
-  "THE INTERNET GOES PUBLIC",
-  "WEAR THE MEME",
-  "$DNGT",
-  "INTERNET-NATIVE",
-  "VERY SERIOUS BUSINESS",
-];
 
 export default function MerchPage() {
   return (
     <main className="min-h-screen bg-[#F4F4F0] text-[#003B73]">
-      <SiteHeader variant="landing" active="merch" />
-
-      {/* ================================================================
-          MARQUEE
-      ================================================================= */}
-
-      <div className="overflow-hidden bg-[#F5E900] text-[#003B73]">
-        <div
-          className="flex w-max"
-          style={{
-            animation: "dngt-merch-marquee 26s linear infinite",
-          }}
-        >
-          {[...ticker, ...ticker].map((item, index) => (
-            <div
-              key={`${item}-${index}`}
-              className="flex shrink-0 items-center gap-3 border-r border-[#003B73]/15 px-5 py-3.5 sm:gap-5 sm:px-7 sm:py-4"
-            >
-              <Star
-                size={10}
-                fill="currentColor"
-                className="shrink-0 sm:h-3 sm:w-3"
-              />
-
-              <span className="whitespace-nowrap text-[7px] font-black tracking-[0.16em] sm:text-[9px] sm:tracking-[0.2em]">
-                {item}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
+      <SiteHeader active="merch" />
 
       {/* ================================================================
           HERO
@@ -116,7 +77,7 @@ export default function MerchPage() {
           $
         </div>
 
-        <div className="mx-auto grid max-w-[1500px] gap-10 px-5 py-16 md:px-8 md:py-24 lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:py-28 xl:gap-20">
+        <div className="mx-auto grid max-w-[1500px] gap-10 px-5 pb-16 pt-[120px] md:px-8 md:pb-24 md:pt-[120px] lg:grid-cols-[0.9fr_1.1fr] lg:gap-16 lg:pb-28 lg:pt-[120px] xl:gap-20">
           {/* COPY */}
 
           <div className="relative z-10 flex flex-col justify-center">
@@ -757,17 +718,6 @@ export default function MerchPage() {
         </div>
       </footer>
 
-      <style jsx global>{`
-        @keyframes dngt-merch-marquee {
-          from {
-            transform: translateX(0);
-          }
-
-          to {
-            transform: translateX(-50%);
-          }
-        }
-      `}</style>
     </main>
   );
 }

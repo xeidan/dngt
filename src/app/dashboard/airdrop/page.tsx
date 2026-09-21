@@ -1,5 +1,6 @@
 "use client";
 
+import SiteHeader from "@/components/site/site-header";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 
@@ -91,149 +92,7 @@ export default function ReferralsPage() {
     {/* NAVBAR                                                             */}
     {/* ------------------------------------------------------------------ */}
 
-    <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-[#F7F7F2]/95 backdrop-blur">
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between px-5 md:px-8">
-
-        {/* LOGO */}
-        <Link
-          href="/dashboard"
-          className="flex shrink-0 items-center"
-        >
-          <img
-            src="/dngt-header-logo.png"
-            alt="DNGT"
-            className="h-14 w-auto"
-          />
-        </Link>
-
-        {/* DESKTOP NAV */}
-        <nav className="hidden items-center gap-7 lg:flex">
-
-          <SiteNavLink href="/dashboard">
-            OVERVIEW
-          </SiteNavLink>
-
-          <SiteNavLink href="/application">
-            GET $DNGT
-          </SiteNavLink>
-
-          <SiteNavLink href="/tokenomics">
-            TOKENOMICS
-          </SiteNavLink>
-
-          {/* ACTIVE PAGE */}
-          <SiteNavLink
-            href="/dashboard/airdrop"
-            active
-          >
-            AIRDROP
-          </SiteNavLink>
-
-          <SiteNavLink
-            href="/merch"
-            icon={<ShoppingBag size={13} />}
-          >
-            MERCH
-          </SiteNavLink>
-
-        </nav>
-
-        {/* DASHBOARD */}
-        <Link
-          href="/dashboard"
-          className="hidden h-10 items-center border border-[#003B73]/15 bg-[#F7F7F2] px-6 text-[8px] font-black tracking-[0.16em] text-[#003B73] transition hover:border-[#003B73]/30 hover:bg-white lg:flex"
-        >
-          DASHBOARD
-        </Link>
-
-        {/* MOBILE */}
-        <div className="flex items-center gap-2 lg:hidden">
-
-          <Link
-            href="/dashboard"
-            className="flex h-9 items-center bg-[#003B73] px-3 text-[8px] font-black tracking-[0.12em] text-white"
-          >
-            DASHBOARD
-          </Link>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenu((value) => !value)}
-            aria-label={
-              mobileMenu ? "Close menu" : "Open menu"
-            }
-            aria-expanded={mobileMenu}
-            className="flex h-9 w-9 items-center justify-center border border-[#003B73]/15 bg-white"
-          >
-            {mobileMenu ? (
-              <X size={17} />
-            ) : (
-              <Menu size={17} />
-            )}
-          </button>
-
-        </div>
-      </div>
-
-      {/* MOBILE MENU */}
-      {mobileMenu && (
-        <div className="border-t border-[#003B73]/10 bg-white lg:hidden">
-          <div className="mx-auto max-w-7xl px-5 py-4 md:px-8">
-
-            <div className="grid gap-1">
-
-              <MobileSiteNavLink
-                href="/dashboard"
-                onClick={() => setMobileMenu(false)}
-              >
-                OVERVIEW
-              </MobileSiteNavLink>
-
-              <MobileSiteNavLink
-                href="/application"
-                onClick={() => setMobileMenu(false)}
-              >
-                GET $DNGT
-              </MobileSiteNavLink>
-
-              <MobileSiteNavLink
-                href="/tokenomics"
-                onClick={() => setMobileMenu(false)}
-              >
-                TOKENOMICS
-              </MobileSiteNavLink>
-
-              <MobileSiteNavLink
-                href="/dashboard/airdrop"
-                active
-                onClick={() => setMobileMenu(false)}
-              >
-                AIRDROP
-              </MobileSiteNavLink>
-
-              <MobileSiteNavLink
-                href="/merch"
-                icon={<ShoppingBag size={14} />}
-                onClick={() => setMobileMenu(false)}
-              >
-                MERCH
-              </MobileSiteNavLink>
-
-              <div className="my-2 h-px bg-[#003B73]/10" />
-
-              <MobileSiteNavLink
-                href="/dashboard"
-                icon={<LayoutDashboard size={14} />}
-                onClick={() => setMobileMenu(false)}
-              >
-                BACK TO DASHBOARD
-              </MobileSiteNavLink>
-
-            </div>
-          </div>
-        </div>
-      )}
-    </header>
+    <SiteHeader active="airdrop" />
 
       {/* ------------------------------------------------------------------ */}
       {/* HERO                                                               */}
@@ -247,7 +106,7 @@ export default function ReferralsPage() {
           #
         </div>
 
-        <div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20">
+        <div className="mx-auto max-w-7xl px-5 pb-14 pt-[120px] md:px-8 md:pb-20 md:pt-[120px]">
           <div className="grid gap-10 lg:grid-cols-[1.15fr_0.85fr] lg:items-end">
             {/* HERO COPY */}
             <div>
