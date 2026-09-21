@@ -1,51 +1,111 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
 import { createServerClient } from "@supabase/ssr";
 
-export async function proxy(request: NextRequest) {
+const PROTECTED_ROUTES = [
+  "/dashboard",
+  "/tokenomics",
+];
+
+function isProtectedRoute(
+  pathname: string,
+) {
+  return PROTECTED_ROUTES.some(
+    (route) =>
+      pathname === route ||
+      pathname.startsWith(`${route}/`),
+  );
+}
+
+export async function proxy(
+  request: NextRequest,
+) {
   let response = NextResponse.next({
     request,
   });
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => {
-            request.cookies.set(name, value);
-          });
+  const supabase =
+    createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return request.cookies.getAll();
+          },
 
-          response = NextResponse.next({
-            request,
-          });
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(
+              ({
+                name,
+                value,
+                options,
+              }) => {
+                request.cookies.set(
+                  name,
+                  value,
+                );
 
-          cookiesToSet.forEach(({ name, value, options }) => {
-            response.cookies.set(name, value, options);
-          });
+                response = NextResponse.next({
+                  request,
+                });
+
+                response.cookies.set(
+                  name,
+                  value,
+                  options,
+                );
+              },
+            );
+          },
         },
       },
-    },
-  );
+    );
+
+  /*
+   * IMPORTANT:
+   *
+   * getUser() validates the current Supabase
+   * session against Supabase.
+   *
+   * Do not use getSession() here as the
+   * authorization check.
+   */
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
+  const pathname =
+    request.nextUrl.pathname;
 
-  const isDashboardRoute = pathname.startsWith("/dashboard");
-
-  if (isDashboardRoute && !user) {
-    const loginUrl = request.nextUrl.clone();
+  if (
+    isProtectedRoute(pathname) &&
+    !user
+  ) {
+    const loginUrl =
+      request.nextUrl.clone();
 
     loginUrl.pathname = "/login";
-    loginUrl.search = "";
 
-    return NextResponse.redirect(loginUrl);
+    /*
+     * Preserve the exact protected destination.
+     *
+     * /tokenomics
+     *     ↓
+     * /login?next=/tokenomics
+     */
+
+    loginUrl.searchParams.set(
+      "next",
+      pathname +
+        request.nextUrl.search,
+    );
+
+    return NextResponse.redirect(
+      loginUrl,
+    );
   }
 
   return response;
@@ -53,7 +113,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/dashboard/:path*",
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    /*
+     * Run on application routes but skip
+     * Next.js internals and static assets.
+     */
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

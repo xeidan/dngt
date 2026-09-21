@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 const TOKEN_PRICE_NGN = 5.25;
-const MINIMUM_PURCHASE_NGN = 5_250;
+const MINIMUM_PURCHASE_NGN = 5.25;
 const MAX_PRIMARY_PURCHASE_NGN = 10_762_500_000;
 
 type InputMode = "NGN" | "USDC";
@@ -20,25 +19,7 @@ function generateQuoteReference() {
 
 export async function POST(request: Request) {
   try {
-    /*
-     * 1. Require authenticated DNGT account.
-     */
-    const supabase = await createClient();
 
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser();
-
-    if (userError || !user) {
-      return NextResponse.json(
-        {
-          error:
-            "Please log in or create an account before purchasing $DNGT.",
-        },
-        { status: 401 },
-      );
-    }
 
     /*
      * 2. Parse request.
@@ -220,7 +201,7 @@ export async function POST(request: Request) {
       await admin
         .from("purchase_quotes")
         .insert({
-          user_id: user.id,
+          user_id: null,
           quote_reference: quoteReference,
           input_mode: inputMode,
           input_amount: inputAmount,
@@ -249,20 +230,24 @@ export async function POST(request: Request) {
         )
         .single();
 
-    if (error || !quote) {
-      console.error(
-        "Purchase quote creation failed:",
-        error,
-      );
+if (error || !quote) {
+  console.error(
+    "Purchase quote creation failed:",
+    error,
+  );
 
-      return NextResponse.json(
-        {
-          error:
-            "Unable to create purchase quote.",
-        },
-        { status: 500 },
-      );
-    }
+  return NextResponse.json(
+    {
+      error:
+        error?.message ||
+        "Unable to create purchase quote.",
+      details: error?.details || null,
+      hint: error?.hint || null,
+      code: error?.code || null,
+    },
+    { status: 500 },
+  );
+}
 
     /*
      * 9. Return normalized quote.

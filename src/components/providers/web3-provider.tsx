@@ -1,21 +1,47 @@
 "use client";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query";
+
+import {
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+
 import { WagmiProvider } from "wagmi";
-import { useState, type ReactNode } from "react";
 
 import { wagmiAdapter } from "@/lib/web3/config";
-
-// Import the AppKit singleton so createAppKit runs before
-// any page attempts to open the wallet modal.
-import "@/lib/web3/appkit";
+import { appKit } from "@/lib/web3/appkit";
 
 export function Web3Provider({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(
+    () => new QueryClient(),
+  );
+
+  useEffect(() => {
+    const handleConnectWallet = () => {
+      appKit.open();
+    };
+
+    window.addEventListener(
+      "dngt:connect-wallet",
+      handleConnectWallet,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "dngt:connect-wallet",
+        handleConnectWallet,
+      );
+    };
+  }, []);
 
   return (
     <WagmiProvider config={wagmiAdapter.wagmiConfig}>

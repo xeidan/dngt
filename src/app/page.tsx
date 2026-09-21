@@ -14,6 +14,7 @@ import {
   Menu,
   ShieldCheck,
   Sparkles,
+  Wallet,
   X,
 } from "lucide-react";
 
@@ -363,52 +364,56 @@ export default function Home() {
     return () => observer.disconnect();
   }, []);
 
-  /*
-   * ============================================================
-   * ACTIVE NAVIGATION
-   * ============================================================
-   */
+/*
+ * ============================================================
+ * ACTIVE NAVIGATION
+ * ============================================================
+ */
 
-  useEffect(() => {
-    const sectionIds = [
-      "how",
-      "tokenomics",
-      "community",
-    ];
+useEffect(() => {
+  const sectionIds = [
+    "what-is-this",
+    "how-it-works",
+    "dngt",
+    "community",
+  ];
 
-    const sections = sectionIds
-      .map((id) =>
-        document.getElementById(id)
-      )
-      .filter(Boolean) as HTMLElement[];
+  const sections = sectionIds
+    .map((id) => document.getElementById(id))
+    .filter(Boolean) as HTMLElement[];
 
-    if (!("IntersectionObserver" in window)) {
-      return;
-    }
+  if (!("IntersectionObserver" in window)) {
+    return;
+  }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveSection(
-              entry.target.id
-            );
-          }
-        });
-      },
-      {
-        rootMargin:
-          "-35% 0px -55% 0px",
-        threshold: 0,
+  const observer = new IntersectionObserver(
+    (entries) => {
+      const visibleSections = entries
+        .filter((entry) => entry.isIntersecting)
+        .sort(
+          (a, b) =>
+            a.boundingClientRect.top -
+            b.boundingClientRect.top
+        );
+
+      if (visibleSections.length > 0) {
+        setActiveSection(
+          visibleSections[0].target.id
+        );
       }
-    );
+    },
+    {
+      rootMargin: "-30% 0px -55% 0px",
+      threshold: 0,
+    }
+  );
 
-    sections.forEach((section) => {
-      observer.observe(section);
-    });
+  sections.forEach((section) => {
+    observer.observe(section);
+  });
 
-    return () => observer.disconnect();
-  }, []);
+  return () => observer.disconnect();
+}, []);
 
   /*
    * ============================================================
@@ -472,11 +477,14 @@ export default function Home() {
             }`}
         >
 
-            {/* BRAND */}
+            {/* ==========================================================
+                BRAND
+            ========================================================== */}
 
             <a
             href="/"
             className="flex shrink-0 items-center"
+            onClick={() => setMenuOpen(false)}
             >
             <Image
                 src="/dngt-header-logo.png"
@@ -490,7 +498,9 @@ export default function Home() {
             </a>
 
 
-            {/* DESKTOP NAV */}
+            {/* ==========================================================
+                DESKTOP NAV
+            ========================================================== */}
 
             <nav className="hidden items-center gap-8 lg:flex">
 
@@ -500,14 +510,16 @@ export default function Home() {
                 ["$DNGT", "dngt"],
                 ["COMMUNITY", "community"],
             ].map(([label, id]) => (
+
                 <a
                 key={id}
                 href={`#${id}`}
+                onClick={() => setMenuOpen(false)}
                 className="group relative py-3 text-[9px] font-black tracking-[0.16em] text-[#003B73]"
                 >
                 {label}
 
-                {/* animated underline */}
+                {/* ACTIVE / HOVER UNDERLINE */}
 
                 <span
                     className={`absolute bottom-0 left-0 h-[3px] bg-[#F5E900] transition-all duration-300 ease-out ${
@@ -516,23 +528,31 @@ export default function Home() {
                         : "w-0 group-hover:w-full"
                     }`}
                 />
+
                 </a>
+
             ))}
 
             </nav>
 
 
-            {/* RIGHT SIDE */}
+            {/* ==========================================================
+                RIGHT SIDE
+            ========================================================== */}
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
 
-            {/* MERCH */}
+
+            {/* ========================================================
+                DESKTOP MERCH ICON
+                Hidden on mobile.
+            ======================================================== */}
 
             <a
                 href="/merch"
                 aria-label="Merch"
                 title="Merch"
-                className="group flex h-10 w-10 items-center justify-center text-[#003B73] transition hover:bg-[#F5E900]"
+                className="group hidden h-10 w-10 items-center justify-center text-[#003B73] transition hover:bg-[#F5E900] sm:flex"
             >
                 <svg
                 viewBox="0 0 24 24"
@@ -549,39 +569,79 @@ export default function Home() {
             </a>
 
 
-            {/* LOGIN */}
+            {/* ========================================================
+                DESKTOP LOGIN
+            ======================================================== */}
 
             <a
                 href="/login"
-                className="hidden px-4 py-3 text-[9px] font-black tracking-[0.14em] text-[#003B73]/65 transition hover:text-[#003B73] sm:block"
+                className="hidden px-3 py-3 text-[9px] font-black tracking-[0.14em] text-[#003B73]/65 transition hover:text-[#003B73] sm:block"
             >
                 LOGIN
             </a>
 
 
-            {/* TOKENOMICS */}
-
-            <a
-                href="/tokenomics"
-                className="group  hidden sm:flex items-center gap-3 bg-[#003B73] px-5 py-3 text-[9px] font-black tracking-[0.14em] text-white transition hover:bg-[#0057A8]"
-            >
-                TOKENOMICS
-
-                <ArrowRight
-                size={13}
-                className="transition-transform group-hover:translate-x-1"
-                />
-            </a>
-
-
-            {/* MOBILE MENU BUTTON */}
+            {/* ========================================================
+                DESKTOP CONNECT WALLET
+            ======================================================== */}
 
             <button
+                type="button"
+                onClick={() => {
+                window.dispatchEvent(
+                    new CustomEvent("dngt:connect-wallet")
+                );
+                }}
+                className="hidden h-10 items-center gap-2 bg-[#003B73] px-4 text-[8px] font-black tracking-[0.14em] text-white transition hover:bg-[#0057A8] sm:flex"
+            >
+                <Wallet size={13} />
+
+                CONNECT WALLET
+            </button>
+
+
+            {/* ========================================================
+                MOBILE CONNECT WALLET ICON
+
+                THIS IS THE ICON BESIDE THE HAMBURGER.
+
+                Merch is NOT here on mobile.
+                Merch remains inside the mobile menu.
+            ======================================================== */}
+
+            <button
+                type="button"
+                onClick={() => {
+                window.dispatchEvent(
+                    new CustomEvent("dngt:connect-wallet")
+                );
+                }}
+                aria-label="Connect wallet"
+                title="Connect wallet"
+                className="flex h-10 w-10 items-center justify-center border border-[#003B73]/15 bg-white text-[#003B73] transition hover:bg-[#F5E900] sm:hidden"
+            >
+                <Wallet
+                size={18}
+                className="transition-transform duration-200 hover:scale-110"
+                />
+            </button>
+
+
+            {/* ========================================================
+                MOBILE MENU BUTTON
+            ======================================================== */}
+
+            <button
+                type="button"
                 onClick={() =>
                 setMenuOpen((value) => !value)
                 }
                 className="flex h-10 w-10 items-center justify-center border border-[#003B73]/15 text-[#003B73] lg:hidden"
-                aria-label="Toggle navigation"
+                aria-label={
+                menuOpen
+                    ? "Close navigation"
+                    : "Open navigation"
+                }
                 aria-expanded={menuOpen}
             >
                 {menuOpen ? (
@@ -601,11 +661,15 @@ export default function Home() {
         ============================================================ */}
 
         {menuOpen && (
+
             <div className="border-t border-[#003B73]/10 bg-white px-5 py-7 lg:hidden">
 
             <nav className="flex flex-col">
 
-                {/* WHAT IS THIS */}
+
+                {/* ========================================================
+                    WHAT IS THIS
+                ======================================================== */}
 
                 <a
                 href="#what-is-this"
@@ -621,7 +685,9 @@ export default function Home() {
                 </a>
 
 
-                {/* HOW IT WORKS */}
+                {/* ========================================================
+                    HOW IT WORKS
+                ======================================================== */}
 
                 <a
                 href="#how-it-works"
@@ -637,7 +703,9 @@ export default function Home() {
                 </a>
 
 
-                {/* DNGT */}
+                {/* ========================================================
+                    DNGT
+                ======================================================== */}
 
                 <a
                 href="#dngt"
@@ -653,7 +721,9 @@ export default function Home() {
                 </a>
 
 
-                {/* COMMUNITY */}
+                {/* ========================================================
+                    COMMUNITY
+                ======================================================== */}
 
                 <a
                 href="#community"
@@ -669,7 +739,11 @@ export default function Home() {
                 </a>
 
 
-                {/* MERCH */}
+                {/* ========================================================
+                    MERCH
+
+                    Merch remains available inside the mobile menu.
+                ======================================================== */}
 
                 <a
                 href="/merch"
@@ -679,6 +753,7 @@ export default function Home() {
                 <span>MERCH</span>
 
                 <div className="flex h-9 w-9 items-center justify-center bg-[#F5E900]">
+
                     <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -691,11 +766,15 @@ export default function Home() {
                     <path d="M20.5 7.5 16 4l-4 3-4-3-4.5 3.5L5 12l2-1v9h10v-9l2 1 1.5-4.5Z" />
                     <path d="M9 4c0 1.7 1.3 3 3 3s3-1.3 3-3" />
                     </svg>
+
                 </div>
+
                 </a>
 
 
-                {/* SOCIALS */}
+                {/* ========================================================
+                    SOCIALS
+                ======================================================== */}
 
                 <div className="mt-7 border-b border-[#003B73]/10 pb-7">
 
@@ -746,7 +825,9 @@ export default function Home() {
                 </div>
 
 
-                {/* LOGIN */}
+                {/* ========================================================
+                    LOGIN
+                ======================================================== */}
 
                 <a
                 href="/login"
@@ -759,21 +840,37 @@ export default function Home() {
                 </a>
 
 
-                {/* TOKENOMICS */}
+                {/* ========================================================
+                    CONNECT WALLET
+                ======================================================== */}
 
-                <a
-                href="/tokenomics"
-                onClick={() => setMenuOpen(false)}
-                className="mt-3 flex items-center justify-between bg-[#F5E900] px-5 py-5 text-sm font-black text-[#003B73] transition hover:bg-[#fff500]"
+                <button
+                type="button"
+                onClick={() => {
+                    setMenuOpen(false);
+
+                    window.dispatchEvent(
+                    new CustomEvent("dngt:connect-wallet")
+                    );
+                }}
+                className="mt-3 flex w-full items-center justify-between bg-[#003B73] px-5 py-5 text-sm font-black text-white transition hover:bg-[#0057A8]"
                 >
-                TOKENOMICS
+                <span className="flex items-center gap-3">
+
+                    <Wallet size={17} />
+
+                    CONNECT WALLET
+
+                </span>
 
                 <ArrowRight size={17} />
-                </a>
+
+                </button>
 
             </nav>
 
             </div>
+
         )}
 
         </header>
@@ -887,7 +984,7 @@ export default function Home() {
                     /
                 </span>
 
-                HURRY UP WE ARE DREAMING!
+                HURRY BEFORE YOU HEAR SOLD!
 
                 </div>
 
@@ -1145,30 +1242,30 @@ export default function Home() {
         <div className="overflow-hidden bg-[#F5E900] text-[#003B73]">
 
         <div
-            className="flex min-w-max"
+            className="flex w-max"
             style={{
-            animation: "dngt-marquee 28s linear infinite",
+            animation: "dngt-marquee 24s linear infinite",
             }}
         >
-
             {[...tickerItems, ...tickerItems].map((item, index) => (
             <div
                 key={`${item}-${index}`}
-                className="flex shrink-0 items-center gap-5 border-r border-[#003B73]/15 px-7 py-4"
+                className="flex shrink-0 items-center gap-2 border-r border-[#003B73]/15 px-4 py-3 sm:gap-3 sm:px-5 sm:py-3.5 md:gap-5 md:px-7 md:py-4"
             >
+                <Sparkles
+                size={10}
+                className="shrink-0 sm:h-3 sm:w-3"
+                />
 
-                <Sparkles size={12} />
-
-                <span className="text-[9px] font-black tracking-[0.2em]">
+                <span className="whitespace-nowrap text-[7px] font-black tracking-[0.14em] sm:text-[8px] sm:tracking-[0.17em] md:text-[9px] md:tracking-[0.2em]">
                 {item}
                 </span>
-
             </div>
             ))}
-
         </div>
 
         </div>
+
 
         {/* ============================================================
             OCTOBER 13 COUNTDOWN
@@ -1176,21 +1273,23 @@ export default function Home() {
 
         <section className="bg-[#F5E900] text-[#003B73]">
 
-        <div className="mx-auto max-w-[1500px] px-5 py-10 md:px-8">
+        <div className="mx-auto max-w-[1500px] px-5 py-8 sm:py-10 md:px-8 md:py-12">
 
-            <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:items-center">
+            <div className="grid gap-7 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-8">
 
-            {/* LEFT */}
+            {/* ========================================================
+                LEFT
+            ======================================================== */}
 
             <div>
 
-                <div className="flex items-center gap-3 text-[9px] font-black tracking-[0.2em]">
-                <Clock3 size={15} />
+                <div className="flex items-center gap-2.5 text-[8px] font-black tracking-[0.18em] sm:gap-3 sm:text-[9px] sm:tracking-[0.2em]">
+                <Clock3 size={14} />
 
                 TRADING OPENS
                 </div>
 
-                <h2 className="mt-3 text-3xl font-black uppercase tracking-[-0.05em] md:text-5xl">
+                <h2 className="mt-2.5 text-3xl font-black uppercase leading-[0.9] tracking-[-0.05em] sm:mt-3 sm:text-4xl md:text-5xl">
 
                 OCTOBER
                 <br className="sm:hidden" />
@@ -1199,7 +1298,7 @@ export default function Home() {
 
                 </h2>
 
-                <p className="mt-3 max-w-md text-xs font-bold leading-6 text-[#003B73]/55">
+                <p className="mt-3 max-w-md text-[11px] font-bold leading-5 text-[#003B73]/55 sm:text-xs sm:leading-6">
 
                 $DNGT tokens are issued when you buy.
                 They remain locked until October 13, when
@@ -1210,17 +1309,19 @@ export default function Home() {
             </div>
 
 
-            {/* COUNTDOWN */}
+            {/* ========================================================
+                COUNTDOWN
+            ======================================================== */}
 
-            <div className="border-2 border-[#003B73] bg-white p-5 md:p-7">
+            <div className="border-2 border-[#003B73] bg-white p-4 sm:p-5 md:p-7">
 
-                <div className="mb-5 flex items-center justify-between">
+                <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
 
-                <span className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/45">
+                <span className="text-[7px] font-black tracking-[0.16em] text-[#003B73]/45 sm:text-[8px] sm:tracking-[0.2em]">
                     TRADING OPENS IN
                 </span>
 
-                <span className="text-[8px] font-black tracking-[0.16em] text-[#003B73]/40">
+                <span className="whitespace-nowrap text-[7px] font-black tracking-[0.12em] text-[#003B73]/40 sm:text-[8px] sm:tracking-[0.16em]">
                     13 OCT 2026
                 </span>
 
@@ -1237,14 +1338,14 @@ export default function Home() {
 
                     <div
                     key={String(label)}
-                    className="border-l border-[#003B73]/10 pl-3 first:border-l-0 first:pl-0 md:pl-5"
+                    className="border-l border-[#003B73]/10 pl-2.5 first:border-l-0 first:pl-0 sm:pl-4 md:pl-5"
                     >
 
-                    <div className="text-[clamp(1.8rem,5vw,4rem)] font-black leading-none tracking-[-0.08em]">
+                    <div className="text-[clamp(1.65rem,9vw,4rem)] font-black leading-none tracking-[-0.08em] sm:text-[clamp(2rem,6vw,4rem)]">
                         {String(value).padStart(2, "0")}
                     </div>
 
-                    <div className="mt-2 text-[7px] font-black tracking-[0.16em] text-[#003B73]/40">
+                    <div className="mt-1.5 text-[6px] font-black tracking-[0.12em] text-[#003B73]/40 sm:mt-2 sm:text-[7px] sm:tracking-[0.16em]">
                         {label}
                     </div>
 
@@ -1254,7 +1355,7 @@ export default function Home() {
 
                 </div>
 
-                <div className="mt-6 h-1 overflow-hidden bg-[#003B73]/10">
+                <div className="mt-5 h-1 overflow-hidden bg-[#003B73]/10 sm:mt-6">
 
                 <div className="h-full w-full origin-left bg-[#003B73]" />
 
@@ -1269,1499 +1370,1656 @@ export default function Home() {
         </section>
 
 
-        {/* ============================================================
-            WHAT IS THIS?
-        ============================================================ */}
+{/* ============================================================
+    WHAT IS THIS?
+============================================================ */}
 
-        <section
-        id="what-is-this"
-        className="bg-white text-[#003B73]"
+<section
+  id="what-is-this"
+  className="bg-white text-[#003B73]"
+>
+  <div className="mx-auto max-w-[1500px] px-5 py-20 sm:py-24 md:px-8 lg:py-32">
+
+    {/* ==========================================================
+        SECTION LABEL
+    ========================================================== */}
+
+    <Label>01 / WHAT IS THIS?</Label>
+
+
+    {/* ==========================================================
+        MAIN CONTENT
+    ========================================================== */}
+
+    <div className="mt-8 grid gap-12 lg:grid-cols-[0.78fr_1.22fr] lg:items-center lg:gap-14">
+
+
+      {/* ========================================================
+          LEFT — EXPLANATION
+      ======================================================== */}
+
+      <div>
+
+        <h2
+          data-reveal
+          className="text-[clamp(3.5rem,8vw,7rem)] font-black uppercase leading-[0.8] tracking-[-0.08em]"
         >
-        <div className="mx-auto max-w-[1500px] px-5 py-24 md:px-8 lg:py-32">
-
-            <Label>01 / WHAT IS THIS?</Label>
-
-            <div className="mt-8 grid gap-14 lg:grid-cols-[0.78fr_1.22fr] lg:items-center">
-
-            {/* ======================================================
-                LEFT — EXPLANATION
-            ====================================================== */}
-
-            <div>
-
-                <h2
-                data-reveal
-                className="text-5xl font-black uppercase leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl"
-                >
-                THE
-                <br />
-                INTERNET
-                <br />
-                <span className="text-[#0057A8]">
-                    GOES PUBLIC.
-                </span>
-                </h2>
-
-                <div
-                data-reveal
-                className="mt-8 max-w-xl"
-                >
-
-                <p className="text-xl font-black leading-tight tracking-[-0.03em] md:text-2xl">
-                    The IPO is real.
-                    <br />
-                    The internet reaction is real.
-                    <br />
-                    So we made a token out of it.
-                </p>
-
-                <p className="mt-5 text-base font-medium leading-7 text-black/50">
-                    $DNGT is an independent meme token inspired by
-                    the energy, conversation and culture surrounding
-                    the Dangote Refinery IPO.
-                </p>
-
-                </div>
-
-
-                {/* IDEA BOX */}
-
-                <div
-                data-reveal
-                className="mt-8 border-l-4 border-[#F5E900] bg-[#F4F4F0] p-6 md:p-7"
-                >
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
-                    THE IDEA
-                </div>
-
-                <p className="mt-3 text-base font-black uppercase leading-6 tracking-[-0.02em]">
-                    TAKE THE MOMENT.
-                    <br />
-                    TURN IT INTO INTERNET CULTURE.
-                    <br />
-                    LET PEOPLE PARTICIPATE.
-                </p>
-
-                </div>
-
-
-                {/* DISCLAIMER */}
-
-                <div
-                data-reveal
-                className="mt-7 flex items-start gap-3 text-[8px] font-black uppercase leading-5 tracking-[0.12em] text-[#003B73]/35"
-                >
-
-                <span className="mt-[5px] h-2 w-2 shrink-0 bg-[#F5E900]" />
-
-                <span>
-                    INDEPENDENT PROJECT.
-                    <br />
-                    NOT ISSUED BY DANGOTE.
-                </span>
-
-                </div>
-
-            </div>
-
-
-            {/* ======================================================
-                RIGHT — SCATTERED TWITTER COLLAGE
-            ====================================================== */}
-
-            <div
-            data-reveal
-            className="relative min-h-[650px] overflow-hidden md:min-h-[760px] lg:min-h-[820px]"
-            >
-
-
-            {/* ====================================================
-                LITTLE DOODLES
-            ==================================================== */}
-
-            <div
-                className="absolute left-[5%] top-[14%] z-30 rotate-[-12deg] text-4xl font-black text-[#003B73] md:text-5xl"
-                aria-hidden="true"
-            >
-                ↗
-            </div>
-
-            <div
-                className="absolute right-[7%] top-[7%] z-30 rotate-[8deg] text-3xl font-black text-[#0057A8] md:text-5xl"
-                aria-hidden="true"
-            >
-                ✦
-            </div>
-
-            <div
-                className="absolute bottom-[12%] left-[7%] z-40 rotate-[-8deg] bg-[#003B73] px-4 py-3 text-[8px] font-black tracking-[0.15em] text-[#F5E900] shadow-lg md:text-[9px]"
-            >
-                THE INTERNET
-                <br />
-                HAS OPINIONS.
-            </div>
-
-
-            {/* ====================================================
-                TWEET 02 — BACK / TOP RIGHT
-            ==================================================== */}
-
-            <div
-                className="
-                absolute
-                right-[-2%]
-                top-[3%]
-                z-10
-                w-[47%]
-                rotate-[9deg]
-                shadow-[0_30px_70px_rgba(0,0,0,0.18)]
-                transition-all
-                duration-500
-                hover:z-50
-                hover:rotate-[5deg]
-                hover:scale-[1.04]
-                "
-            >
-
-                <div className="overflow-hidden border-2 border-[#003B73]/10 bg-white p-1">
-
-                <Image
-                    src="/tweet-call.png"
-                    alt="DNGT community post"
-                    width={1000}
-                    height={1250}
-                    className="h-auto w-full"
-                />
-
-                </div>
-
-            </div>
-
-
-            {/* ====================================================
-                TWEET 01 — HERO / CENTER
-            ==================================================== */}
-
-            <div
-                className="
-                absolute
-                left-[8%]
-                top-[10%]
-                z-30
-                w-[58%]
-                rotate-[-6deg]
-                shadow-[0_35px_80px_rgba(0,0,0,0.25)]
-                transition-all
-                duration-500
-                hover:z-50
-                hover:rotate-[-2deg]
-                hover:scale-[1.04]
-                "
-            >
-
-                <div className="overflow-hidden border-2 border-[#003B73]/15 bg-white p-1">
-
-                <Image
-                    src="/tweet-business-partner.png"
-                    alt="DNGT community post"
-                    width={1000}
-                    height={1250}
-                    className="h-auto w-full"
-                />
-
-                </div>
-
-            </div>
-
-
-            {/* ====================================================
-                TWEET 03 — BOTTOM LEFT
-            ==================================================== */}
-
-            <div
-                className="
-                absolute
-                bottom-[4%]
-                left-[2%]
-                z-40
-                w-[49%]
-                rotate-[5deg]
-                shadow-[0_35px_80px_rgba(0,0,0,0.22)]
-                transition-all
-                duration-500
-                hover:z-50
-                hover:rotate-[1deg]
-                hover:scale-[1.04]
-                "
-            >
-
-                <div className="overflow-hidden border-2 border-[#003B73]/15 bg-white p-1">
-
-                <Image
-                    src="/tweet-wrong-generation.png"
-                    alt="DNGT community post"
-                    width={1000}
-                    height={1250}
-                    className="h-auto w-full"
-                />
-
-                </div>
-
-            </div>
-
-
-            {/* ====================================================
-                TWEET 04 — BOTTOM RIGHT / HERO OVERLAP
-            ==================================================== */}
-
-            <div
-                className="
-                absolute
-                bottom-[1%]
-                right-[0%]
-                z-30
-                w-[50%]
-                rotate-[-7deg]
-                shadow-[0_35px_80px_rgba(0,0,0,0.25)]
-                transition-all
-                duration-500
-                hover:z-50
-                hover:rotate-[-3deg]
-                hover:scale-[1.04]
-                "
-            >
-
-                <div className="overflow-hidden border-2 border-[#003B73]/15 bg-white p-1">
-
-                <Image
-                    src="/tweet-salt.png"
-                    alt="DNGT community post"
-                    width={1000}
-                    height={1250}
-                    className="h-auto w-full"
-                />
-
-                </div>
-
-            </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ======================================================
-                BOTTOM STATEMENT
-            ====================================================== */}
-
-            <div
-            data-reveal
-            className="mt-16 border-t-2 border-[#003B73] pt-8"
-            >
-
-            <div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
-
-                <div>
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
-                    IN ONE SENTENCE
-                </div>
-
-                <p className="mt-3 max-w-5xl text-2xl font-black uppercase leading-tight tracking-[-0.05em] md:text-4xl">
-                    $DNGT IS THE INTERNET&apos;S MEME
-                    <br className="hidden md:block" />
-                    VERSION OF THE IPO MOMENT.
-                </p>
-
-                </div>
-
-                <div className="text-[8px] font-black leading-5 tracking-[0.12em] text-[#003B73]/30 md:text-right">
-                INDEPENDENT PROJECT
-                <br />
-                NOT DANGOTE
-                <br />
-                JUST INTERNET CULTURE
-                </div>
-
-            </div>
-
-            </div>
+          THE
+          <br />
+          INTERNET
+          <br />
+          <span className="text-[#0057A8]">
+            GOES PUBLIC.
+          </span>
+        </h2>
+
+
+        {/* ======================================================
+            EXPLANATION
+        ====================================================== */}
+
+        <div
+          data-reveal
+          className="mt-7 max-w-xl sm:mt-8"
+        >
+
+          <p className="text-xl font-black leading-[1.05] tracking-[-0.03em] sm:text-2xl">
+            The IPO is real.
+            <br />
+            The internet reaction is real.
+            <br />
+            So we made a token out of it.
+          </p>
+
+          <p className="mt-5 text-sm font-medium leading-6 text-black/50 sm:text-base sm:leading-7">
+            $DNGT is an independent meme token inspired by
+            the energy, conversation and culture surrounding
+            the Dangote Refinery IPO.
+          </p>
 
         </div>
-        </section>
 
 
-        {/* ============================================================
+        {/* ======================================================
+            IDEA BOX
+        ====================================================== */}
+
+        <div
+          data-reveal
+          className="mt-7 border-l-4 border-[#F5E900] bg-[#F4F4F0] p-5 sm:mt-8 sm:p-7"
+        >
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
+            THE IDEA
+          </div>
+
+          <p className="mt-3 text-sm font-black uppercase leading-6 tracking-[-0.02em] sm:text-base">
+            TAKE THE MOMENT.
+            <br />
+            TURN IT INTO INTERNET CULTURE.
+            <br />
+            LET PEOPLE PARTICIPATE.
+          </p>
+
+        </div>
+
+
+        {/* ======================================================
+            DISCLAIMER
+        ====================================================== */}
+
+        <div
+          data-reveal
+          className="mt-6 flex items-start gap-3 text-[8px] font-black uppercase leading-5 tracking-[0.12em] text-[#003B73]/35 sm:mt-7"
+        >
+
+          <span className="mt-[5px] h-2 w-2 shrink-0 bg-[#F5E900]" />
+
+          <span>
+            INDEPENDENT PROJECT.
+            <br />
+            NOT ISSUED BY DANGOTE.
+          </span>
+
+        </div>
+
+
+        {/* ======================================================
+            CTA
+        ====================================================== */}
+
+        <div
+          data-reveal
+          className="mt-7 sm:mt-8"
+        >
+          <a
+            href="#how-it-works"
+            className="group inline-flex items-center gap-3 border-2 border-[#003B73] px-5 py-3.5 text-[9px] font-black tracking-[0.14em] text-[#003B73] transition hover:bg-[#003B73] hover:text-white sm:px-6 sm:py-4"
+          >
             HOW IT WORKS
-        ============================================================ */}
 
-        <section
-        id="how-it-works"
-        className="bg-[#0057A8] text-white"
+            <ArrowRight
+              size={14}
+              className="transition-transform group-hover:translate-x-1"
+            />
+          </a>
+        </div>
+
+      </div>
+
+
+      {/* ========================================================
+          RIGHT — SCATTERED SOCIAL COLLAGE
+      ======================================================== */}
+
+      <div
+        data-reveal
+        className="relative min-h-[540px] overflow-hidden sm:min-h-[650px] md:min-h-[760px] lg:min-h-[820px]"
+      >
+
+        {/* ======================================================
+            LITTLE DOODLES
+        ====================================================== */}
+
+        <div
+          className="absolute left-[4%] top-[12%] z-30 rotate-[-12deg] text-3xl font-black text-[#003B73] sm:text-4xl md:text-5xl"
+          aria-hidden="true"
         >
-        <div className="mx-auto max-w-[1500px] px-5 py-20 md:px-8 md:py-28 lg:py-32">
-
-            {/* HEADER */}
-
-            <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
-
-            <div>
-
-                <Label><span className="text-[#F5E900]">02 / HOW IT WORKS</span></Label>
-
-                <h2
-                data-reveal
-                className="mt-6 text-5xl font-black uppercase leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl"
-                >
-                BUY.
-                <br />
-                GET.
-                <br />
-                <span className="text-[#F5E900]">
-                    WAIT.
-                </span>
-                </h2>
-
-            </div>
-
-            <div
-                data-reveal
-                className="max-w-xl lg:pb-2"
-            >
-
-                <p className="text-xl font-black leading-tight tracking-[-0.03em] md:text-2xl">
-                No complicated process.
-                </p>
-
-                <p className="mt-4 text-base font-medium leading-7 text-white/60">
-                Buy $DNGT at the proposed ₦5.25 primary
-                price. Your tokens are issued to you immediately.
-                They remain locked until October 13.
-                </p>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                THREE STEPS
-            ======================================================== */}
-
-            <div
-            data-reveal
-            className="mt-14 grid gap-px border border-white/20 bg-white/20 md:grid-cols-3"
-            >
-
-            {/* STEP 01 */}
-
-            <div className="bg-[#003B73] p-7 md:p-10">
-
-                <div className="flex items-center justify-between">
-
-                <span className="text-[9px] font-black tracking-[0.2em] text-[#F5E900]">
-                    01
-                </span>
-
-                <ArrowRight
-                    size={18}
-                    className="text-white/30"
-                />
-
-                </div>
-
-                <div className="mt-16">
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-white/30">
-                    STEP ONE
-                </div>
-
-                <h3 className="mt-3 text-4xl font-black uppercase tracking-[-0.06em]">
-                    BUY
-                </h3>
-
-                <p className="mt-4 max-w-sm text-sm font-medium leading-6 text-white/55">
-                    Choose how much $DNGT you want and
-                    purchase it at the proposed ₦5.25
-                    primary price.
-                </p>
-
-                </div>
-
-                <div className="mt-12 border-t border-white/10 pt-5">
-
-                <div className="text-[7px] font-black tracking-[0.18em] text-white/30">
-                    PRICE
-                </div>
-
-                <div className="mt-2 text-3xl font-black text-[#F5E900]">
-                    ₦5.25
-                </div>
-
-                </div>
-
-            </div>
-
-
-            {/* STEP 02 */}
-
-            <div className="bg-white p-7 text-[#003B73] md:p-10">
-
-                <div className="flex items-center justify-between">
-
-                <span className="text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
-                    02
-                </span>
-
-                <ArrowRight
-                    size={18}
-                    className="text-[#003B73]/25"
-                />
-
-                </div>
-
-                <div className="mt-16">
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/30">
-                    STEP TWO
-                </div>
-
-                <h3 className="mt-3 text-4xl font-black uppercase tracking-[-0.06em]">
-                    GET
-                </h3>
-
-                <p className="mt-4 max-w-sm text-sm font-medium leading-6 text-black/50">
-                    Your $DNGT is issued to your wallet
-                    immediately after purchase. You don't
-                    wait for an allocation result.
-                </p>
-
-                </div>
-
-                <div className="mt-12 border-t border-[#003B73]/10 pt-5">
-
-                <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/30">
-                    TOTAL SUPPLY
-                </div>
-
-                <div className="mt-2 text-3xl font-black">
-                    4.1B
-                </div>
-
-                </div>
-
-            </div>
-
-
-            {/* STEP 03 */}
-
-            <div className="bg-[#F5E900] p-7 text-[#003B73] md:p-10">
-
-                <div className="flex items-center justify-between">
-
-                <span className="text-[9px] font-black tracking-[0.2em] text-[#003B73]/45">
-                    03
-                </span>
-
-                <Clock3
-                    size={18}
-                    className="text-[#003B73]/40"
-                />
-
-                </div>
-
-                <div className="mt-16">
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/40">
-                    STEP THREE
-                </div>
-
-                <h3 className="mt-3 text-4xl font-black uppercase tracking-[-0.06em]">
-                    WAIT
-                </h3>
-
-                <p className="mt-4 max-w-sm text-sm font-medium leading-6 text-[#003B73]/60">
-                    Your tokens remain locked until October 13.
-                    Once the lock ends, transferability and
-                    trading open.
-                </p>
-
-                </div>
-
-                <div className="mt-12 border-t border-[#003B73]/15 pt-5">
-
-                <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/40">
-                    LOCK PERIOD
-                </div>
-
-                <div className="mt-2 text-3xl font-black">
-                    UNTIL OCT 13
-                </div>
-
-                </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                THE WHOLE THING
-            ======================================================== */}
-
-            <div
-            data-reveal
-            className="mt-10 border border-white/20 bg-[#003B73] p-7 md:p-10"
-            >
-
-            <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-                THE WHOLE THING
-            </div>
-
-            <div className="mt-6 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-
-                <div className="text-2xl font-black uppercase leading-tight tracking-[-0.05em] md:text-4xl">
-
-                <span>PAY.</span>
-
-                <span className="mx-3 text-white/20">
-                    →
-                </span>
-
-                <span>GET $DNGT.</span>
-
-                <span className="mx-3 text-white/20">
-                    →
-                </span>
-
-                <span className="text-[#F5E900]">
-                    WAIT.
-                </span>
-
-                </div>
-
-                <div className="text-[8px] font-black tracking-[0.18em] text-white/30">
-                TRADING OPENS OCTOBER 13
-                </div>
-
-            </div>
-
-            </div>
-
-
-
+          ↗
+        </div>
+
+        <div
+          className="absolute right-[6%] top-[6%] z-30 rotate-[8deg] text-3xl font-black text-[#0057A8] sm:text-4xl md:text-5xl"
+          aria-hidden="true"
+        >
+          ✦
+        </div>
+
+        <div
+          className="absolute bottom-[10%] left-[5%] z-40 rotate-[-8deg] bg-[#003B73] px-3 py-2.5 text-[7px] font-black tracking-[0.15em] text-[#F5E900] shadow-lg sm:px-4 sm:py-3 sm:text-[8px] md:text-[9px]"
+        >
+          THE INTERNET
+          <br />
+          HAS OPINIONS.
+        </div>
+
+
+        {/* ======================================================
+            TWEET 02 — BACK / TOP RIGHT
+        ====================================================== */}
+
+        <div
+          className="
+            absolute
+            right-[-4%]
+            top-[3%]
+            z-10
+            w-[48%]
+            rotate-[9deg]
+            shadow-[0_25px_60px_rgba(0,0,0,0.18)]
+            transition-all
+            duration-500
+            hover:z-50
+            hover:rotate-[5deg]
+            hover:scale-[1.04]
+          "
+        >
+
+          <div className="overflow-hidden border-2 border-[#003B73]/10 bg-white p-1">
+
+            <Image
+              src="/tweet-call.png"
+              alt="DNGT community post"
+              width={1000}
+              height={1250}
+              className="h-auto w-full"
+            />
+
+          </div>
 
         </div>
-        </section>
 
 
-        {/* ============================================================
-            $DNGT
-        ============================================================ */}
+        {/* ======================================================
+            TWEET 01 — HERO / CENTER
+        ====================================================== */}
 
-        <section
-        id="dngt"
-        className="bg-[#003B73] text-white"
+        <div
+          className="
+            absolute
+            left-[7%]
+            top-[9%]
+            z-30
+            w-[59%]
+            rotate-[-6deg]
+            shadow-[0_30px_70px_rgba(0,0,0,0.25)]
+            transition-all
+            duration-500
+            hover:z-50
+            hover:rotate-[-2deg]
+            hover:scale-[1.04]
+          "
         >
-        <div className="mx-auto max-w-[1500px] px-5 py-24 md:px-8 lg:py-32">
 
-            <Label>03 / $DNGT</Label>
+          <div className="overflow-hidden border-2 border-[#003B73]/15 bg-white p-1">
 
-            <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:items-start">
+            <Image
+              src="/tweet-business-partner.png"
+              alt="DNGT community post"
+              width={1000}
+              height={1250}
+              className="h-auto w-full"
+            />
 
-            {/* ========================================================
-                LEFT
-            ======================================================== */}
+          </div>
+
+        </div>
+
+
+        {/* ======================================================
+            TWEET 03 — BOTTOM LEFT
+        ====================================================== */}
+
+        <div
+          className="
+            absolute
+            bottom-[4%]
+            left-[1%]
+            z-40
+            w-[50%]
+            rotate-[5deg]
+            shadow-[0_30px_70px_rgba(0,0,0,0.22)]
+            transition-all
+            duration-500
+            hover:z-50
+            hover:rotate-[1deg]
+            hover:scale-[1.04]
+          "
+        >
+
+          <div className="overflow-hidden border-2 border-[#003B73]/15 bg-white p-1">
+
+            <Image
+              src="/tweet-wrong-generation.png"
+              alt="DNGT community post"
+              width={1000}
+              height={1250}
+              className="h-auto w-full"
+            />
+
+          </div>
+
+        </div>
+
+
+        {/* ======================================================
+            TWEET 04 — BOTTOM RIGHT
+        ====================================================== */}
+
+        <div
+          className="
+            absolute
+            bottom-[1%]
+            right-[-1%]
+            z-30
+            w-[51%]
+            rotate-[-7deg]
+            shadow-[0_30px_70px_rgba(0,0,0,0.25)]
+            transition-all
+            duration-500
+            hover:z-50
+            hover:rotate-[-3deg]
+            hover:scale-[1.04]
+          "
+        >
+
+          <div className="overflow-hidden border-2 border-[#003B73]/15 bg-white p-1">
+
+            <Image
+              src="/tweet-salt.png"
+              alt="DNGT community post"
+              width={1000}
+              height={1250}
+              className="h-auto w-full"
+            />
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    {/* ==========================================================
+        BOTTOM STATEMENT
+    ========================================================== */}
+
+    <div
+      data-reveal
+      className="mt-14 border-t-2 border-[#003B73] pt-7 sm:mt-16 sm:pt-8"
+    >
+
+      <div className="grid gap-7 md:grid-cols-[1fr_auto] md:items-end md:gap-8">
+
+        <div>
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
+            IN ONE SENTENCE
+          </div>
+
+          <p className="mt-3 max-w-5xl text-2xl font-black uppercase leading-[0.95] tracking-[-0.05em] sm:text-3xl md:text-4xl">
+            $DNGT IS THE INTERNET&apos;S MEME
+            <br className="hidden md:block" />
+            VERSION OF THE IPO MOMENT.
+          </p>
+
+        </div>
+
+
+        <div className="text-[8px] font-black leading-5 tracking-[0.12em] text-[#003B73]/30 md:text-right">
+          INDEPENDENT PROJECT
+          <br />
+          NOT DANGOTE
+          <br />
+          JUST INTERNET CULTURE
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+
+{/* ============================================================
+    HOW IT WORKS
+============================================================ */}
+
+<section
+  id="how-it-works"
+  className="bg-[#0057A8] text-white"
+>
+  <div className="mx-auto max-w-[1500px] px-5 py-20 md:px-8 md:py-28 lg:py-32">
+
+    {/* ==========================================================
+        HEADER
+    ========================================================== */}
+
+    <div className="max-w-3xl">
+
+      <Label>
+        <span className="text-[#F5E900]">
+          02 / HOW IT WORKS
+        </span>
+      </Label>
+
+      <h2
+        data-reveal
+        className="mt-6 text-[clamp(3.8rem,8vw,8rem)] font-black uppercase leading-[0.78] tracking-[-0.09em]"
+      >
+        BUY.
+        <br />
+        GET.
+        <br />
+        <span className="text-[#F5E900]">
+          WAIT.
+        </span>
+      </h2>
+
+      <p
+        data-reveal
+        className="mt-7 max-w-xl text-base font-medium leading-7 text-white/60 md:text-lg"
+      >
+        Simple.
+        <br />
+        Buy $DNGT. Get your tokens. Wait until October 13.
+      </p>
+
+    </div>
+
+
+    {/* ==========================================================
+        THREE STEPS
+    ========================================================== */}
+
+    <div
+      data-reveal
+      className="mt-12 grid gap-px border border-white/20 bg-white/20 md:mt-16 md:grid-cols-3"
+    >
+
+      {/* ========================================================
+          STEP 01
+      ======================================================== */}
+
+      <div className="bg-[#003B73] p-7 md:p-10">
+
+        <div className="flex items-center justify-between">
+
+          <span className="text-[9px] font-black tracking-[0.2em] text-[#F5E900]">
+            01
+          </span>
+
+          <ArrowRight
+            size={18}
+            className="text-white/25"
+          />
+
+        </div>
+
+        <div className="mt-14 md:mt-20">
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-white/30">
+            BUY
+          </div>
+
+          <h3 className="mt-3 text-4xl font-black uppercase tracking-[-0.06em]">
+            BUY
+          </h3>
+
+          <p className="mt-4 max-w-sm text-sm leading-6 text-white/55">
+            Buy $DNGT at the fixed primary price of
+            ₦5.25 per token.
+          </p>
+
+        </div>
+
+        <div className="mt-10 border-t border-white/10 pt-5">
+
+          <div className="text-[7px] font-black tracking-[0.18em] text-white/30">
+            PRIMARY PRICE
+          </div>
+
+          <div className="mt-2 text-3xl font-black text-[#F5E900]">
+            ₦5.25
+          </div>
+
+        </div>
+
+      </div>
+
+
+      {/* ========================================================
+          STEP 02
+      ======================================================== */}
+
+      <div className="bg-white p-7 text-[#003B73] md:p-10">
+
+        <div className="flex items-center justify-between">
+
+          <span className="text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
+            02
+          </span>
+
+          <ArrowRight
+            size={18}
+            className="text-[#003B73]/25"
+          />
+
+        </div>
+
+        <div className="mt-14 md:mt-20">
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/30">
+            GET
+          </div>
+
+          <h3 className="mt-3 text-4xl font-black uppercase tracking-[-0.06em]">
+            GET
+          </h3>
+
+          <p className="mt-4 max-w-sm text-sm leading-6 text-black/50">
+            Your $DNGT is issued to your wallet
+            immediately after purchase.
+          </p>
+
+        </div>
+
+        <div className="mt-10 border-t border-[#003B73]/10 pt-5">
+
+          <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/30">
+            TOKEN SUPPLY
+          </div>
+
+          <div className="mt-2 text-3xl font-black">
+            4.1B
+          </div>
+
+        </div>
+
+      </div>
+
+
+      {/* ========================================================
+          STEP 03
+      ======================================================== */}
+
+      <div className="bg-[#F5E900] p-7 text-[#003B73] md:p-10">
+
+        <div className="flex items-center justify-between">
+
+          <span className="text-[9px] font-black tracking-[0.2em] text-[#003B73]/45">
+            03
+          </span>
+
+          <Clock3
+            size={18}
+            className="text-[#003B73]/40"
+          />
+
+        </div>
+
+        <div className="mt-14 md:mt-20">
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/40">
+            WAIT
+          </div>
+
+          <h3 className="mt-3 text-4xl font-black uppercase tracking-[-0.06em]">
+            WAIT
+          </h3>
+
+          <p className="mt-4 max-w-sm text-sm leading-6 text-[#003B73]/60">
+            Your tokens remain locked until October 13.
+            Then transferability and trading open.
+          </p>
+
+        </div>
+
+        <div className="mt-10 border-t border-[#003B73]/15 pt-5">
+
+          <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/40">
+            TRADING OPENS
+          </div>
+
+          <div className="mt-2 text-3xl font-black">
+            OCT 13
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    {/* ==========================================================
+        THE WHOLE THING
+    ========================================================== */}
+
+    <div
+      data-reveal
+      className="mt-8 border border-white/20 bg-[#003B73] p-6 md:mt-10 md:p-10"
+    >
+
+      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+
+        <div>
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+            THAT&apos;S IT.
+          </div>
+
+          <div className="mt-4 text-xl font-black uppercase leading-tight tracking-[-0.04em] sm:text-2xl md:text-4xl">
+
+            <span>PAY.</span>
+
+            <span className="mx-2 text-white/20 md:mx-3">
+              →
+            </span>
+
+            <span>GET $DNGT.</span>
+
+            <span className="mx-2 text-white/20 md:mx-3">
+              →
+            </span>
+
+            <span className="text-[#F5E900]">
+              WAIT.
+            </span>
+
+          </div>
+
+          <div className="mt-3 text-[8px] font-black tracking-[0.16em] text-white/30">
+            TRADING OPENS OCTOBER 13
+          </div>
+
+        </div>
+
+
+        {/* CTA */}
+
+        <a
+          href="/application"
+          className="group inline-flex shrink-0 items-center justify-center gap-3 bg-[#F5E900] px-6 py-4 text-[9px] font-black tracking-[0.14em] text-[#003B73] transition hover:-translate-y-1 hover:bg-[#fff500]"
+        >
+          GET $DNGT
+
+          <ArrowRight
+            size={14}
+            className="transition-transform group-hover:translate-x-1"
+          />
+        </a>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+
+{/* ============================================================
+    $DNGT
+============================================================ */}
+
+<section
+  id="dngt"
+  className="bg-[#003B73] text-white"
+>
+  <div className="mx-auto max-w-[1500px] px-5 py-20 sm:py-24 md:px-8 lg:py-32">
+
+    {/* ==========================================================
+        HEADER
+    ========================================================== */}
+
+    <Label>
+      <span className="text-[#F5E900]">
+        03 / $DNGT
+      </span>
+    </Label>
+
+    <div className="grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:items-start lg:gap-14">
+
+
+      {/* ========================================================
+          LEFT
+      ======================================================== */}
+
+      <div>
+
+        <h2
+          data-reveal
+          className="text-[clamp(3.8rem,8vw,8rem)] font-black uppercase leading-[0.78] tracking-[-0.09em]"
+        >
+          ONE
+          <br />
+          TOKEN.
+          <br />
+          <span className="text-[#F5E900]">
+            4.1B.
+          </span>
+        </h2>
+
+        <p
+          data-reveal
+          className="mt-7 max-w-md text-sm font-medium leading-6 text-white/55 sm:text-base sm:leading-7"
+        >
+          $DNGT is the meme token behind the
+          DNGT Meme IPO. The total supply is fixed
+          at 4.1 billion tokens.
+        </p>
+
+
+        {/* FIXED SUPPLY */}
+
+        <div
+          data-reveal
+          className="mt-7 border-l-2 border-[#F5E900] pl-5 sm:mt-8"
+        >
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+            TOTAL SUPPLY
+          </div>
+
+          <div className="mt-2 text-2xl font-black sm:text-3xl">
+            4,100,000,000
+          </div>
+
+          <div className="mt-1 text-[8px] font-black tracking-[0.14em] text-white/30">
+            $DNGT
+          </div>
+
+        </div>
+
+      </div>
+
+
+      {/* ========================================================
+          RIGHT — TOKEN DETAILS
+      ======================================================== */}
+
+      <div
+        data-reveal
+        className="bg-white p-5 text-[#003B73] sm:p-7 md:p-10"
+      >
+
+        {/* ======================================================
+            HEADER
+        ====================================================== */}
+
+        <div className="flex items-start justify-between gap-4 border-b border-[#003B73]/10 pb-5 sm:pb-6">
+
+          <div>
+
+            <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/40">
+              TOKEN DETAILS
+            </div>
+
+            <div className="mt-2 text-3xl font-black tracking-[-0.05em]">
+              $DNGT
+            </div>
+
+          </div>
+
+          <div className="shrink-0 border border-[#003B73]/10 px-2.5 py-2 text-[7px] font-black tracking-[0.14em] sm:px-3 sm:text-[8px]">
+            FIXED SUPPLY
+          </div>
+
+        </div>
+
+
+        {/* ======================================================
+            KEY NUMBERS
+        ====================================================== */}
+
+        <div className="mt-6 grid gap-px border border-[#003B73]/10 bg-[#003B73]/10 sm:mt-8 sm:grid-cols-2">
+
+          <div className="bg-white p-5">
+
+            <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/35">
+              PRIMARY PRICE
+            </div>
+
+            <div className="mt-2 text-3xl font-black">
+              ₦5.25
+            </div>
+
+          </div>
+
+
+          <div className="bg-white p-5">
+
+            <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/35">
+              PRIMARY SALE
+            </div>
+
+            <div className="mt-2 text-3xl font-black">
+              2.05B
+            </div>
+
+          </div>
+
+        </div>
+
+
+        {/* ======================================================
+            ALLOCATION
+        ====================================================== */}
+
+        <div className="mt-8 sm:mt-10">
+
+          <div className="flex items-end justify-between gap-4 border-b border-[#003B73]/10 pb-5">
 
             <div>
 
-                <h2
-                data-reveal
-                className="text-5xl font-black uppercase leading-[0.82] tracking-[-0.08em] md:text-7xl lg:text-8xl"
-                >
-                ONE
-                <br />
-                TOKEN.
-                <br />
-                <span className="text-[#F5E900]">
-                    4.1B.
-                </span>
-                </h2>
+              <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/40">
+                TOKEN ALLOCATION
+              </div>
 
-                <p
-                data-reveal
-                className="mt-8 max-w-md text-base font-medium leading-7 text-white/55"
-                >
-                $DNGT is the token powering the meme IPO.
-                There will only ever be 4.1 billion tokens.
-                The supply is fixed from day one.
-                </p>
-
-                <div
-                data-reveal
-                className="mt-8 border-l-2 border-[#F5E900] pl-5"
-                >
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-                    TOTAL SUPPLY
-                </div>
-
-                <div className="mt-2 text-2xl font-black">
-                    4,100,000,000
-                </div>
-
-                <div className="mt-1 text-[8px] font-black tracking-[0.14em] text-white/30">
-                    $DNGT
-                </div>
-
-                </div>
+              <div className="mt-2 text-xl font-black tracking-[-0.04em] sm:text-2xl">
+                100% OF SUPPLY
+              </div>
 
             </div>
 
+            <div className="shrink-0 text-[7px] font-black tracking-[0.15em] text-[#003B73]/30 sm:text-[8px]">
+              4.1B TOTAL
+            </div>
 
-            {/* ========================================================
-                RIGHT — TOKEN DETAILS
-            ======================================================== */}
-
-            <div
-                data-reveal
-                className="bg-white p-7 text-[#003B73] md:p-10"
-            >
-
-                <div className="flex items-start justify-between border-b border-[#003B73]/10 pb-6">
-
-                <div>
-
-                    <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/40">
-                    TOKEN DETAILS
-                    </div>
-
-                    <div className="mt-3 text-3xl font-black tracking-[-0.05em]">
-                    $DNGT
-                    </div>
-
-                </div>
-
-                <div className="border border-[#003B73]/10 px-3 py-2 text-[8px] font-black tracking-[0.15em]">
-                    FIXED SUPPLY
-                </div>
-
-                </div>
+          </div>
 
 
-                {/* ======================================================
-                    KEY NUMBERS
-                ====================================================== */}
+          <div className="mt-6 space-y-5 sm:mt-7 sm:space-y-6">
 
-                <div className="mt-8 grid gap-px border border-[#003B73]/10 bg-[#003B73]/10 sm:grid-cols-2">
+            {tokenAllocation.map(
+              ([percentage, label], index) => (
 
-                <div className="bg-white p-5">
+                <div
+                  key={label}
+                  data-reveal
+                >
 
-                    <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/35">
-                    PRIMARY PRICE
-                    </div>
+                  <div className="flex items-end justify-between gap-4">
 
-                    <div className="mt-2 text-3xl font-black">
-                    ₦5.25
-                    </div>
+                    <div className="flex min-w-0 items-center gap-3 sm:gap-4">
 
-                </div>
+                      <span className="text-[8px] font-black tracking-[0.16em] text-[#003B73]/25">
+                        0{index + 1}
+                      </span>
 
-
-                <div className="bg-white p-5">
-
-                    <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/35">
-                    PRIMARY SALE
-                    </div>
-
-                    <div className="mt-2 text-3xl font-black">
-                    2.05B
-                    </div>
-
-                </div>
-
-                </div>
-
-
-                {/* ======================================================
-                    ALLOCATION
-                ====================================================== */}
-
-                <div className="mt-10">
-
-                <div className="flex items-end justify-between border-b border-[#003B73]/10 pb-5">
-
-                    <div>
-
-                    <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/40">
-                        WHERE THE TOKENS GO
-                    </div>
-
-                    <div className="mt-2 text-2xl font-black tracking-[-0.04em]">
-                        100% OF SUPPLY
-                    </div>
+                      <span className="text-[11px] font-black tracking-[-0.02em] sm:text-sm">
+                        {label}
+                      </span>
 
                     </div>
 
-                    <div className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/30">
-                    4.1B TOTAL
-                    </div>
+                    <span className="shrink-0 text-xl font-black tracking-[-0.06em] sm:text-2xl">
+                      {percentage}
+                    </span>
 
-                </div>
+                  </div>
 
 
-                <div className="mt-7 space-y-6">
-
-                    {tokenAllocation.map(([percentage, label], index) => (
+                  <div className="mt-2.5 h-2.5 overflow-hidden bg-[#003B73]/10 sm:mt-3 sm:h-3">
 
                     <div
-                        key={label}
-                        data-reveal
-                    >
+                      className="h-full origin-left bg-[#003B73]"
+                      style={{
+                        width: percentage,
+                      }}
+                    />
 
-                        <div className="flex items-end justify-between gap-5">
-
-                        <div className="flex items-center gap-4">
-
-                            <span className="text-[8px] font-black tracking-[0.16em] text-[#003B73]/25">
-                            0{index + 1}
-                            </span>
-
-                            <span className="text-sm font-black tracking-[-0.02em]">
-                            {label}
-                            </span>
-
-                        </div>
-
-                        <span className="text-2xl font-black tracking-[-0.06em]">
-                            {percentage}
-                        </span>
-
-                        </div>
-
-
-                        <div className="mt-3 h-3 overflow-hidden bg-[#003B73]/10">
-
-                        <div
-                            className="h-full origin-left bg-[#003B73]"
-                            style={{
-                            width: percentage,
-                            }}
-                        />
-
-                        </div>
-
-                    </div>
-
-                    ))}
+                  </div>
 
                 </div>
 
-                </div>
+              )
+            )}
 
-
-                {/* ======================================================
-                    PRIMARY SALE EXPLANATION
-                ====================================================== */}
-
-                <div className="mt-10 border-t border-[#003B73]/10 pt-6">
-
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
-                    THE PRIMARY SALE
-                </div>
-
-                <p className="mt-3 text-sm font-medium leading-6 text-black/45">
-                    50% of the total supply — 2.05B $DNGT —
-                    is available through the primary sale at the
-                    proposed ₦5.25 price.
-                </p>
-
-                </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                FIXED SUPPLY STATEMENT
-            ======================================================== */}
-
-            <div
-            data-reveal
-            className="mt-10 border border-white/20 bg-[#0057A8] p-7 md:p-10"
-            >
-
-            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
-
-                <div>
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-                    THE RULE
-                </div>
-
-                <p className="mt-3 max-w-2xl text-2xl font-black uppercase leading-tight tracking-[-0.05em] md:text-3xl">
-                    4.1B IS THE LIMIT.
-                    <br />
-                    <span className="text-[#F5E900]">
-                    NO MORE TOKENS.
-                    </span>
-                </p>
-
-                </div>
-
-                <div className="max-w-xs text-[9px] font-black leading-5 tracking-[0.12em] text-white/35">
-                50% PRIMARY SALE
-                <br />
-                15% LIQUIDITY
-                <br />
-                15% TREASURY
-                <br />
-                10% COMMUNITY / AIRDROP
-                <br />
-                10% TEAM
-                </div>
-
-            </div>
-
-            </div>
+          </div>
 
         </div>
-        </section>
 
 
-        {/* ============================================================
+        {/* ======================================================
+            PRIMARY SALE
+        ====================================================== */}
+
+        <div className="mt-8 border-t border-[#003B73]/10 pt-5 sm:mt-10 sm:pt-6">
+
+          <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
+            PRIMARY SALE
+          </div>
+
+          <p className="mt-3 text-sm font-medium leading-6 text-black/45">
+            2.05B $DNGT is available through the
+            primary sale at ₦5.25 per token.
+          </p>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    {/* ==========================================================
+        CTA / ACCOUNT-GATED TOKENOMICS
+    ========================================================== */}
+
+    <div
+      data-reveal
+      className="mt-8 border border-white/20 bg-[#0057A8] p-6 sm:mt-10 sm:p-7 md:p-10"
+    >
+
+      <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+
+        <div>
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+            FIXED SUPPLY
+          </div>
+
+          <p className="mt-3 max-w-2xl text-xl font-black uppercase leading-tight tracking-[-0.05em] sm:text-2xl md:text-3xl">
+            4.1B IS THE LIMIT.
+            <br />
+            <span className="text-[#F5E900]">
+              NO MORE TOKENS.
+            </span>
+          </p>
+
+        </div>
+
+
+        <a
+          href="/tokenomics"
+          className="group inline-flex shrink-0 items-center justify-center gap-3 border-2 border-[#F5E900] px-5 py-4 text-[9px] font-black tracking-[0.14em] text-[#F5E900] transition hover:bg-[#F5E900] hover:text-[#003B73]"
+        >
+          VIEW FULL TOKENOMICS
+
+          <ArrowRight
+            size={14}
+            className="transition-transform group-hover:translate-x-1"
+          />
+        </a>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+
+{/* ============================================================
+    COMMUNITY / AIRDROP / MERCH
+============================================================ */}
+
+<section
+  id="community"
+  className="bg-[#F5E900] text-[#003B73]"
+>
+  <div className="mx-auto max-w-[1500px] px-5 py-20 sm:py-24 md:px-8 lg:py-32">
+
+    {/* ==========================================================
+        HEADER
+    ========================================================== */}
+
+    <Label>04 / COMMUNITY</Label>
+
+    <div className="grid gap-8 lg:grid-cols-[1fr_0.8fr] lg:items-end">
+
+      <div>
+
+        <h2
+          data-reveal
+          className="text-[clamp(3.8rem,8vw,8rem)] font-black uppercase leading-[0.78] tracking-[-0.09em]"
+        >
+          COME
+          <br />
+          FOR THE
+          <br />
+          <span className="text-[#0057A8]">
+            MEMES.
+          </span>
+        </h2>
+
+      </div>
+
+      <div
+        data-reveal
+        className="max-w-md lg:pb-2"
+      >
+
+        <p className="text-xl font-black leading-tight tracking-[-0.03em] sm:text-2xl">
+          Stay for the community.
+        </p>
+
+        <p className="mt-4 text-sm font-medium leading-6 text-[#003B73]/55 sm:text-base sm:leading-7">
+          Join the people building the culture around
+          $DNGT. Participate in the airdrop. Get the merch.
+        </p>
+
+      </div>
+
+    </div>
+
+
+    {/* ==========================================================
+        THREE WAYS TO PARTICIPATE
+    ========================================================== */}
+
+    <div
+      data-reveal
+      className="mt-12 grid gap-px border border-[#003B73]/20 bg-[#003B73]/20 md:grid-cols-3"
+    >
+
+      {/* ========================================================
+          COMMUNITY
+      ======================================================== */}
+
+      <div className="bg-[#003B73] p-7 text-white md:p-9">
+
+        <div className="flex items-center justify-between">
+
+          <span className="text-[9px] font-black tracking-[0.2em] text-[#F5E900]">
+            01
+          </span>
+
+          <ArrowUpRight
+            size={18}
+            className="text-white/30"
+          />
+
+        </div>
+
+        <div className="mt-14 md:mt-20">
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-white/35">
             COMMUNITY
-        ============================================================ */}
-
-        <section
-        id="community"
-        className="relative overflow-hidden bg-[#F5E900] text-[#003B73]"
-        >
-        <div className="mx-auto max-w-[1500px] px-5 py-24 md:px-8 md:py-28 lg:py-36">
-
-            {/* ========================================================
-                HEADER
-            ======================================================== */}
-
-            <div className="grid gap-14 lg:grid-cols-[0.85fr_1.15fr] lg:items-center">
-
-            {/* ======================================================
-                LEFT
-            ====================================================== */}
-
-            <div>
-
-                <Label>04 / COMMUNITY</Label>
-
-                <h2
-                data-reveal
-                className="mt-6 text-6xl font-black uppercase leading-[0.78] tracking-[-0.09em] md:text-8xl lg:text-[8.5rem]"
-                >
-                COME
-                <br />
-                FOR THE
-                <br />
-                <span className="text-[#0057A8]">
-                    MEMES.
-                </span>
-                </h2>
-
-                <p
-                data-reveal
-                className="mt-8 max-w-lg text-lg font-black leading-7 tracking-[-0.02em] md:text-xl"
-                >
-                Stay for the chaos.
-                </p>
-
-                <p
-                data-reveal
-                className="mt-4 max-w-lg text-base font-medium leading-7 text-[#003B73]/55"
-                >
-                DNGT is built for the people who want to
-                watch the moment, make jokes about the moment
-                and be part of the community around it.
-                </p>
-
-
-                {/* CTA */}
-
-                <div
-                data-reveal
-                className="mt-9 flex flex-wrap gap-3"
-                >
-
-                <a
-                    href="https://t.me/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group inline-flex items-center gap-4 bg-[#003B73] px-7 py-5 text-[9px] font-black tracking-[0.15em] text-white transition hover:bg-[#0057A8]"
-                >
-
-                    JOIN TELEGRAM
-
-                    <ArrowUpRight
-                    size={15}
-                    className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
-                    />
-
-                </a>
-
-                <a
-                    href="https://x.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="group inline-flex items-center gap-4 border-2 border-[#003B73] px-7 py-5 text-[9px] font-black tracking-[0.15em] transition hover:bg-[#003B73] hover:text-white"
-                >
-
-                    FOLLOW ON X
-
-                    <ArrowUpRight
-                    size={15}
-                    className="transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1"
-                    />
-
-                </a>
-
-                </div>
-
-            </div>
-
-
-            {/* ======================================================
-                RIGHT — COMMUNITY IMAGE
-            ====================================================== */}
-
-            <div
-                data-reveal
-                className="relative min-h-[500px] md:min-h-[620px]"
-            >
-
-                {/* BACKGROUND SHAPES */}
-
-                <div
-                className="absolute left-[8%] top-[14%] h-[62%] w-[72%] rotate-[-8deg] bg-[#0057A8]"
-                aria-hidden="true"
-                />
-
-                <div
-                className="absolute bottom-[8%] right-[4%] h-[38%] w-[45%] rotate-[12deg] bg-white"
-                aria-hidden="true"
-                />
-
-
-                {/* MAIN IMAGE */}
-
-                <div
-                className="absolute left-[10%] top-[7%] z-20 w-[78%] rotate-[4deg] border-4 border-[#003B73] bg-white p-2 shadow-[18px_22px_0_#003B73] transition duration-500 hover:rotate-[-1deg] hover:scale-[1.02]"
-                >
-
-                <div className="overflow-hidden bg-[#003B73]">
-
-                    <Image
-                    src="/dngt-community.png"
-                    alt="DNGT community"
-                    width={1200}
-                    height={1000}
-                    className="h-auto w-full"
-                    />
-
-                </div>
-
-                </div>
-
-
-                {/* PLAYFUL STICKER 01 */}
-
-                <div
-                className="absolute left-[1%] top-[25%] z-30 rotate-[-12deg] bg-white px-4 py-3 text-[9px] font-black uppercase tracking-[0.12em] shadow-lg"
-                >
-                INTERNET
-                <br />
-                PEOPLE
-                </div>
-
-
-                {/* PLAYFUL STICKER 02 */}
-
-                <div
-                className="absolute bottom-[12%] right-[1%] z-30 rotate-[8deg] bg-[#003B73] px-5 py-4 text-[10px] font-black uppercase tracking-[0.12em] text-[#F5E900] shadow-lg"
-                >
-                VERY
-                <br />
-                SERIOUS
-                <br />
-                BUSINESS.
-                </div>
-
-
-                {/* ARROW / DOODLE */}
-
-                <div
-                className="absolute right-[8%] top-[3%] z-30 hidden rotate-[8deg] text-5xl font-black text-[#003B73] md:block"
-                aria-hidden="true"
-                >
-                ↘
-                </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                COMMUNITY ENERGY
-            ======================================================== */}
-
-            <div
-            data-reveal
-            className="mt-16 border-t-2 border-[#003B73] pt-8"
-            >
-
-            <div className="grid gap-8 md:grid-cols-[1fr_auto] md:items-end">
-
-                <div>
-
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#0057A8]">
-                    THE COMMUNITY
-                </div>
-
-                <p className="mt-3 max-w-4xl text-3xl font-black uppercase leading-[0.95] tracking-[-0.06em] md:text-5xl">
-                    MEMES.
-                    <span className="mx-2 text-[#003B73]/20">+</span>
-                    CULTURE.
-                    <span className="mx-2 text-[#003B73]/20">+</span>
-                    COMMUNITY.
-                    <br />
-                    <span className="text-[#0057A8]">
-                    THAT&apos;S THE POINT.
-                    </span>
-                </p>
-
-                </div>
-
-
-                <div className="flex items-center gap-3 text-[8px] font-black tracking-[0.14em]">
-
-                <Sparkles size={15} />
-
-                INTERNET-NATIVE
-
-                </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                COMMUNITY MARQUEE
-            ======================================================== */}
-
-            <div className="mt-10 overflow-hidden border-y-2 border-[#003B73] py-4">
-
-            <div
-                className="flex min-w-max"
-                style={{
-                animation: "dngt-community-marquee 20s linear infinite",
-                }}
-            >
-
-                {[
-                "JOIN THE COMMUNITY",
-                "$DNGT",
-                "MEMES",
-                "NIGERIA",
-                "INTERNET CULTURE",
-                "JOIN THE COMMUNITY",
-                "$DNGT",
-                "MEMES",
-                "NIGERIA",
-                "INTERNET CULTURE",
-                ].map((item, index) => (
-
-                <div
-                    key={`${item}-${index}`}
-                    className="flex shrink-0 items-center gap-6 px-8"
-                >
-
-                    <Sparkles size={13} />
-
-                    <span className="text-[9px] font-black tracking-[0.2em]">
-                    {item}
-                    </span>
-
-                </div>
-
-                ))}
-
-            </div>
-
-            </div>
+          </div>
+
+          <h3 className="mt-3 text-3xl font-black uppercase tracking-[-0.06em] sm:text-4xl">
+            JOIN
+          </h3>
+
+          <p className="mt-4 text-sm leading-6 text-white/55">
+            Follow the conversation, memes and
+            everything happening around $DNGT.
+          </p>
 
         </div>
 
+        <div className="mt-8 flex flex-wrap gap-2">
 
-        <style jsx>{`
-            @keyframes dngt-community-marquee {
-            from {
-                transform: translateX(0);
-            }
+          <a
+            href="https://t.me/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 bg-[#F5E900] px-4 py-3 text-[8px] font-black tracking-[0.14em] text-[#003B73] transition hover:bg-white"
+          >
+            TELEGRAM
+            <ArrowUpRight size={13} />
+          </a>
 
-            to {
-                transform: translateX(-50%);
-            }
-            }
-        `}</style>
+          <a
+            href="https://x.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 border border-white/25 px-4 py-3 text-[8px] font-black tracking-[0.14em] text-white transition hover:bg-white hover:text-[#003B73]"
+          >
+            X
+            <ArrowUpRight size={13} />
+          </a>
 
-        </section>
+        </div>
+
+      </div>
+
+
+      {/* ========================================================
+          AIRDROP
+      ======================================================== */}
+
+      <div className="bg-white p-7 text-[#003B73] md:p-9">
+
+        <div className="flex items-center justify-between">
+
+          <span className="text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
+            02
+          </span>
+
+          <Sparkles
+            size={18}
+            className="text-[#0057A8]"
+          />
+
+        </div>
+
+        <div className="mt-14 md:mt-20">
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#003B73]/35">
+            COMMUNITY / AIRDROP
+          </div>
+
+          <h3 className="mt-3 text-3xl font-black uppercase tracking-[-0.06em] sm:text-4xl">
+            PARTICIPATE
+          </h3>
+
+          <p className="mt-4 text-sm leading-6 text-black/50">
+            Community rewards are part of the DNGT
+            ecosystem. Eligibility and claim details
+            will be announced through official channels.
+          </p>
+
+        </div>
+
+        <div className="mt-8">
+
+          <a
+            href="/dashboard/airdrop"
+            className="group inline-flex items-center gap-3 border-2 border-[#003B73] px-4 py-3 text-[8px] font-black tracking-[0.14em] text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
+          >
+            VIEW AIRDROP
+
+            <ArrowRight
+              size={13}
+              className="transition-transform group-hover:translate-x-1"
+            />
+
+          </a>
+
+        </div>
+
+      </div>
+
+
+      {/* ========================================================
+          MERCH
+      ======================================================== */}
+
+      <div className="bg-[#0057A8] p-7 text-white md:p-9">
+
+        <div className="flex items-center justify-between">
+
+          <span className="text-[9px] font-black tracking-[0.2em] text-[#F5E900]">
+            03
+          </span>
+
+          <ArrowUpRight
+            size={18}
+            className="text-white/30"
+          />
+
+        </div>
+
+        <div className="mt-14 md:mt-20">
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-white/35">
+            DNGT MERCH
+          </div>
+
+          <h3 className="mt-3 text-3xl font-black uppercase tracking-[-0.06em] sm:text-4xl">
+            WEAR IT.
+          </h3>
+
+          <p className="mt-4 text-sm leading-6 text-white/55">
+            T-shirts, hoodies, caps and more.
+            The meme doesn't have to stay online.
+          </p>
+
+        </div>
+
+        <div className="mt-8">
+
+          <a
+            href="/merch"
+            className="group inline-flex items-center gap-3 bg-[#F5E900] px-4 py-3 text-[8px] font-black tracking-[0.14em] text-[#003B73] transition hover:bg-white"
+          >
+            SHOP MERCH
+
+            <ArrowRight
+              size={13}
+              className="transition-transform group-hover:translate-x-1"
+            />
+
+          </a>
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    {/* ==========================================================
+        BOTTOM LINE
+    ========================================================== */}
+
+    <div
+      data-reveal
+      className="mt-10 border-t-2 border-[#003B73] pt-7"
+    >
+
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+
+        <p className="text-xl font-black uppercase leading-tight tracking-[-0.04em] sm:text-2xl">
+          MEMES.
+          <span className="mx-2 text-[#003B73]/20">+</span>
+          COMMUNITY.
+          <span className="mx-2 text-[#003B73]/20">+</span>
+          $DNGT.
+        </p>
+
+        <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.16em]">
+
+          <span className="h-2 w-2 bg-[#0057A8]" />
+
+          INTERNET-NATIVE
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>
 
 
         {/* ============================================================
-            LEGAL / DISCLOSURE
-        ============================================================ */}
+    FINAL CTA
+============================================================ */}
 
-        <section
-        id="legal"
-        className="border-t border-[#003B73]/10 bg-[#F4F4F0] text-[#003B73]"
+<section className="bg-[#0057A8] text-white">
+  <div className="mx-auto max-w-[1500px] px-5 py-20 sm:py-24 md:px-8 lg:py-32">
+
+    <div className="grid gap-10 lg:grid-cols-[1fr_0.7fr] lg:items-end">
+
+      <div>
+        <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+          READY?
+        </div>
+
+        <h2
+          data-reveal
+          className="mt-5 text-[clamp(4rem,10vw,10rem)] font-black uppercase leading-[0.76] tracking-[-0.1em]"
         >
-        <div className="mx-auto max-w-[1500px] px-5 py-20 md:px-8 lg:py-24">
+          GET
+          <br />
+          <span className="text-[#F5E900]">
+            $DNGT.
+          </span>
+        </h2>
+      </div>
 
-            <div className="grid gap-10 lg:grid-cols-[0.55fr_1.45fr]">
+      <div
+        data-reveal
+        className="max-w-md lg:pb-3"
+      >
+        <p className="text-xl font-black leading-tight tracking-[-0.03em] sm:text-2xl">
+          Connect your wallet. Buy at ₦5.25. Get your tokens.
+        </p>
 
-            {/* LEFT */}
+        <p className="mt-4 text-sm leading-6 text-white/55 sm:text-base sm:leading-7">
+          Your $DNGT is issued immediately after purchase and
+          remains locked until October 13, 2026, when transferability
+          and trading open.
+        </p>
 
-            <div>
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
 
-                <Label>LEGAL / DISCLOSURE</Label>
+          <a
+            href="/application"
+            className="group inline-flex items-center justify-center gap-3 bg-[#F5E900] px-6 py-4 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:bg-white"
+          >
+            GET $DNGT
+            <ArrowRight
+              size={15}
+              className="transition-transform group-hover:translate-x-1"
+            />
+          </a>
 
-                <h2
-                data-reveal
-                className="mt-6 text-5xl font-black uppercase leading-[0.82] tracking-[-0.08em] md:text-7xl"
-                >
-                BEFORE
-                <br />
-                YOU
-                <br />
-                <span className="text-[#0057A8]">
-                    BUY.
-                </span>
-                </h2>
-
-            </div>
-
-
-            {/* RIGHT */}
-
-            <div
-                data-reveal
-                className="max-w-3xl"
-            >
-
-                <div className="border-2 border-[#003B73] bg-white p-7 md:p-9">
-
-                {/* MAIN DISCLOSURE */}
-
-                <div className="flex items-start gap-4">
-
-                    <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center bg-[#F5E900] text-sm font-black">
-                    !
-                    </div>
-
-                    <div>
-
-                    <h3 className="text-lg font-black uppercase tracking-[-0.03em]">
-                        $DNGT IS NOT DANGOTE.
-                    </h3>
-
-                    <p className="mt-3 text-sm font-medium leading-6 text-black/50">
-                        $DNGT is an independent meme token inspired by
-                        the Dangote Refinery IPO and Nigerian internet
-                        culture. It is not issued by, sponsored by,
-                        endorsed by or affiliated with Dangote Industries.
-                    </p>
-
-                    </div>
-
-                </div>
-
-
-                {/* DISCLOSURES */}
-
-                <div className="mt-8 border-t border-[#003B73]/10 pt-7 space-y-5">
-
-                    <p className="text-sm font-medium leading-6 text-black/50">
-                    $DNGT is not a Dangote Refinery share and does not
-                    represent ownership of Dangote Industries or the
-                    Dangote Refinery.
-                    </p>
-
-                    <p className="text-sm font-medium leading-6 text-black/50">
-                    The proposed ₦5.25 primary price, token allocation,
-                    treasury structure and other figures shown on this
-                    website describe the current project concept.
-                    </p>
-
-                    <p className="text-sm font-medium leading-6 text-black/50">
-                    Any future offering, sale, custody,
-                    trading arrangement or other activity will be
-                    subject to the final structure of the project and
-                    applicable legal and regulatory requirements.
-                    </p>
-
-                    <p className="text-sm font-medium leading-6 text-black/50">
-                    Nothing on this website should be understood as a
-                    guarantee of profit, future value, liquidity or
-                    trading performance.
-                    </p>
-
-                </div>
-
-
-                {/* LINKS */}
-
-                <div className="mt-8 grid grid-cols-1 gap-3">
-                <a
-                    href="/tokenomics"
-                    className="group flex w-full items-center justify-between border border-[#003B73]/15 px-5 py-4 text-[8px] font-black tracking-[0.12em] transition hover:bg-[#003B73] hover:text-white"
-                >
-                    TOKENOMICS
-
-                    <ArrowUpRight
-                    size={13}
-                    className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
-                    />
-                </a>
-                </div>
-
-                </div>
-
-
-                {/* SMALL NOTE */}
-
-                <div className="mt-5 text-[7px] font-black uppercase leading-5 tracking-[0.12em] text-[#003B73]/30">
-                INDEPENDENT PROJECT · INTERNET-NATIVE · NOT AFFILIATED WITH DANGOTE
-                </div>
-
-            </div>
-
-            </div>
+          <a
+            href="#how-it-works"
+            className="inline-flex items-center justify-center gap-3 border border-white/30 px-6 py-4 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-white hover:text-[#003B73]"
+          >
+            HOW IT WORKS
+          </a>
 
         </div>
-        </section>
+      </div>
 
-        {/* ============================================================
-            FOOTER
-        ============================================================ */}
+    </div>
 
-        <footer className="bg-[#003B73] text-white">
+    <div className="mt-14 border-t border-white/15 pt-6">
+      <p className="max-w-3xl text-[8px] font-black uppercase leading-5 tracking-[0.12em] text-white/30">
+        $DNGT is an independent meme token inspired by the Dangote
+        Refinery IPO. It is not a Dangote Refinery share and is not
+        issued by Dangote.
+      </p>
+    </div>
 
-        <div className="mx-auto max-w-[1500px] px-5 py-16 md:px-8 lg:py-20">
+  </div>
+</section>
 
-            {/* ========================================================
-                BIG FOOTER STATEMENT
-            ======================================================== */}
 
-            <div
-            data-reveal
-            className="border-b border-white/10 pb-14"
+{/* ============================================================
+    LEGAL / DISCLOSURE
+============================================================ */}
+
+<section
+  id="legal"
+  className="border-t border-[#003B73]/10 bg-[#F4F4F0] text-[#003B73]"
+>
+  <div className="mx-auto max-w-[1500px] px-5 py-20 md:px-8 lg:py-24">
+
+    <div className="grid gap-10 lg:grid-cols-[0.55fr_1.45fr]">
+
+      {/* LEFT */}
+
+      <div>
+        <Label>LEGAL / DISCLOSURE</Label>
+
+        <h2
+          data-reveal
+          className="mt-6 text-5xl font-black uppercase leading-[0.82] tracking-[-0.08em] md:text-7xl"
+        >
+          KNOW
+          <br />
+          WHAT
+          <br />
+          <span className="text-[#0057A8]">
+            YOU BUY.
+          </span>
+        </h2>
+      </div>
+
+
+      {/* RIGHT */}
+
+      <div
+        data-reveal
+        className="max-w-3xl"
+      >
+
+        <div className="border-2 border-[#003B73] bg-white p-7 md:p-9">
+
+          {/* MAIN DISCLOSURE */}
+
+          <div className="flex items-start gap-4">
+
+            <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center bg-[#F5E900] text-sm font-black">
+              !
+            </div>
+
+            <div>
+
+              <h3 className="text-lg font-black uppercase tracking-[-0.03em]">
+                $DNGT IS NOT DANGOTE.
+              </h3>
+
+              <p className="mt-3 text-sm font-medium leading-6 text-black/50">
+                $DNGT is an independent meme token inspired by the
+                Dangote Refinery IPO and Nigerian internet culture.
+                It is not issued by, sponsored by, endorsed by or
+                affiliated with Dangote Industries.
+              </p>
+
+            </div>
+
+          </div>
+
+
+          {/* DISCLOSURES */}
+
+          <div className="mt-8 space-y-5 border-t border-[#003B73]/10 pt-7">
+
+            <p className="text-sm font-medium leading-6 text-black/50">
+              $DNGT is not a Dangote Refinery share and does not
+              represent ownership of Dangote Industries or the
+              Dangote Refinery.
+            </p>
+
+            <p className="text-sm font-medium leading-6 text-black/50">
+              The ₦5.25 primary price, 4.1 billion token supply,
+              token allocation and treasury structure shown on this
+              website describe the current DNGT project structure.
+            </p>
+
+            <p className="text-sm font-medium leading-6 text-black/50">
+              Primary-sale tokens are issued to purchasers after
+              payment and remain non-transferable until October 13,
+              2026. Trading and secondary-market pricing are separate
+              from the primary sale.
+            </p>
+
+            <p className="text-sm font-medium leading-6 text-black/50">
+              Any future offering, sale, custody, trading arrangement
+              or other activity will be subject to the final structure
+              of the project and applicable legal and regulatory
+              requirements.
+            </p>
+
+            <p className="text-sm font-medium leading-6 text-black/50">
+              Nothing on this website should be understood as a
+              guarantee of profit, future value, liquidity or trading
+              performance. The value of a token can rise or fall.
+            </p>
+
+          </div>
+
+
+          {/* LINKS */}
+
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+
+            <a
+              href="/tokenomics"
+              className="group flex w-full items-center justify-between border border-[#003B73]/15 px-5 py-4 text-[8px] font-black tracking-[0.12em] transition hover:bg-[#003B73] hover:text-white"
             >
+              TOKENOMICS
 
-            <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+              <ArrowUpRight
+                size={13}
+                className="transition-transform group-hover:translate-x-1 group-hover:-translate-y-1"
+              />
+            </a>
 
-                <div>
+            <a
+              href="/application"
+              className="group flex w-full items-center justify-between border border-[#003B73] bg-[#003B73] px-5 py-4 text-[8px] font-black tracking-[0.12em] text-white transition hover:bg-[#0057A8]"
+            >
+              GET $DNGT
 
-                <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-                    THAT&apos;S IT.
-                </div>
+              <ArrowRight
+                size={13}
+                className="transition-transform group-hover:translate-x-1"
+              />
+            </a>
 
-                <h2 className="mt-5 text-5xl font-black uppercase leading-[0.8] tracking-[-0.08em] md:text-7xl lg:text-8xl">
-                    SEE YOU
-                    <br />
-                    <span className="text-[#F5E900]">
-                    OCTOBER 13.
-                    </span>
-                </h2>
-
-                </div>
-
-
-                <div className="max-w-xs text-[9px] font-black uppercase leading-5 tracking-[0.12em] text-white/30 md:text-right">
-                BUY.
-                <br />
-                GET $DNGT.
-                <br />
-                WAIT.
-                <br />
-                THEN WE SEE WHAT HAPPENS.
-                </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                MAIN FOOTER
-            ======================================================== */}
-
-            <div className="grid gap-12 py-12 md:grid-cols-[1fr_auto]">
-
-            {/* BRAND */}
-
-            <div>
-
-                <Image
-                src="/dngt-footer-logo.png"
-                alt="DNGT"
-                width={150}
-                height={150}
-                loading="lazy"
-                className="h-auto w-[105px] object-contain"
-                />
-
-                <p className="mt-5 max-w-sm text-[9px] font-black uppercase leading-5 tracking-[0.1em] text-white/30">
-                THE INTERNET GETS AN IPO.
-                <br />
-                WE TURNED IT INTO A MEME.
-                </p>
-
-
-                {/* SOCIALS */}
-
-                <div className="mt-7 flex flex-wrap gap-2">
-
-                <a
-                    href="https://x.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
-                >
-                    X
-                </a>
-
-                <a
-                    href="https://t.me/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
-                >
-                    TELEGRAM
-                </a>
-
-                <a
-                    href="https://discord.com/"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
-                >
-                    DISCORD
-                </a>
-
-                </div>
-
-            </div>
-
-
-            {/* NAVIGATION */}
-
-            <div>
-
-                <div className="mb-5 text-[8px] font-black tracking-[0.2em] text-white/25">
-                EXPLORE
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1">
-
-                {[
-                    ["WHAT IS THIS?", "#what-is-this"],
-                    ["HOW IT WORKS", "#how-it-works"],
-                    ["$DNGT", "#dngt"],
-                    ["COMMUNITY", "#community"],
-                    ["TRANSPARENCY", "/transparency"],
-                ].map(([label, href]) => (
-
-                    <a
-                    key={label}
-                    href={href}
-                    className="group flex items-center gap-3 text-[8px] font-black tracking-[0.14em] text-white/45 transition hover:text-[#F5E900]"
-                    >
-
-                    <span className="h-1 w-1 bg-[#F5E900] opacity-0 transition group-hover:opacity-100" />
-
-                    {label}
-
-                    </a>
-
-                ))}
-
-                </div>
-
-            </div>
-
-            </div>
-
-
-            {/* ========================================================
-                BOTTOM BAR
-            ======================================================== */}
-
-            <div className="flex flex-col gap-5 border-t border-white/10 pt-6 md:flex-row md:items-center md:justify-between">
-
-            <div className="text-[7px] font-black uppercase tracking-[0.16em] text-white/20">
-                © 2026 DNGT. ALL RIGHTS RESERVED.
-            </div>
-
-            <div className="flex flex-wrap gap-5">
-
-                <a
-                href="#legal"
-                className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-                >
-                LEGAL
-                </a>
-
-                <a
-                href="/transparency"
-                className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-                >
-                TRANSPARENCY
-                </a>
-
-                <button
-                type="button"
-                onClick={() =>
-                    window.dispatchEvent(
-                    new Event("open-cookie-preferences")
-                    )
-                }
-                className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-                >
-                COOKIE PREFERENCES
-                </button>
-
-            </div>
-
-            </div>
+          </div>
 
         </div>
 
-        </footer>
 
-      {/* ============================================================
-          BACK TO TOP
-      ============================================================ */}
+        {/* SMALL NOTE */}
 
-      {showTopButton && (
+        <div className="mt-5 text-[7px] font-black uppercase leading-5 tracking-[0.12em] text-[#003B73]/30">
+          INDEPENDENT PROJECT · INTERNET-NATIVE · NOT AFFILIATED WITH DANGOTE
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+
+{/* ============================================================
+    FOOTER
+============================================================ */}
+
+<footer className="bg-[#003B73] text-white">
+
+  <div className="mx-auto max-w-[1500px] px-5 py-16 md:px-8 lg:py-20">
+
+    {/* BIG FOOTER STATEMENT */}
+
+    <div
+      data-reveal
+      className="border-b border-white/10 pb-14"
+    >
+
+      <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
+
+        <div>
+
+          <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+            SEE YOU THERE.
+          </div>
+
+          <h2 className="mt-5 text-5xl font-black uppercase leading-[0.8] tracking-[-0.08em] md:text-7xl lg:text-8xl">
+            OCTOBER
+            <br />
+            <span className="text-[#F5E900]">
+              13.
+            </span>
+          </h2>
+
+        </div>
+
+        <div className="max-w-xs text-[9px] font-black uppercase leading-5 tracking-[0.12em] text-white/30 md:text-right">
+          BUY.
+          <br />
+          GET $DNGT.
+          <br />
+          WAIT.
+          <br />
+          TRADING OPENS OCTOBER 13.
+        </div>
+
+      </div>
+
+    </div>
+
+
+    {/* MAIN FOOTER */}
+
+    <div className="grid gap-12 py-12 md:grid-cols-[1fr_auto]">
+
+      {/* BRAND */}
+
+      <div>
+
+        <Image
+          src="/dngt-footer-logo.png"
+          alt="DNGT"
+          width={150}
+          height={150}
+          loading="lazy"
+          className="h-auto w-[105px] object-contain"
+        />
+
+        <p className="mt-5 max-w-sm text-[9px] font-black uppercase leading-5 tracking-[0.1em] text-white/30">
+          THE INTERNET GETS AN IPO.
+          <br />
+          WE TURNED IT INTO A MEME.
+        </p>
+
+
+        {/* SOCIALS */}
+
+        <div className="mt-7 flex flex-wrap gap-2">
+
+          <a
+            href="https://x.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
+          >
+            X
+          </a>
+
+          <a
+            href="https://t.me/"
+            target="_blank"
+            rel="noreferrer"
+            className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
+          >
+            TELEGRAM
+          </a>
+
+          <a
+            href="/merch"
+            className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
+          >
+            MERCH
+          </a>
+
+        </div>
+
+      </div>
+
+
+      {/* NAVIGATION */}
+
+      <div>
+
+        <div className="mb-5 text-[8px] font-black tracking-[0.2em] text-white/25">
+          EXPLORE
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1">
+
+          {[
+            ["WHAT IS THIS?", "#what-is-this"],
+            ["HOW IT WORKS", "#how-it-works"],
+            ["$DNGT", "#dngt"],
+            ["COMMUNITY", "#community"],
+            ["GET $DNGT", "/application"],
+            ["TOKENOMICS", "/tokenomics"],
+            ["MERCH", "/merch"],
+          ].map(([label, href]) => (
+
+            <a
+              key={label}
+              href={href}
+              className="group flex items-center gap-3 text-[8px] font-black tracking-[0.14em] text-white/45 transition hover:text-[#F5E900]"
+            >
+              <span className="h-1 w-1 bg-[#F5E900] opacity-0 transition group-hover:opacity-100" />
+
+              {label}
+            </a>
+
+          ))}
+
+        </div>
+
+      </div>
+
+    </div>
+
+
+    {/* BOTTOM BAR */}
+
+    <div className="flex flex-col gap-5 border-t border-white/10 pt-6 md:flex-row md:items-center md:justify-between">
+
+      <div className="text-[7px] font-black uppercase tracking-[0.16em] text-white/20">
+        © 2026 DNGT. ALL RIGHTS RESERVED.
+      </div>
+
+      <div className="flex flex-wrap gap-5">
+
+        <a
+          href="#legal"
+          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
+        >
+          LEGAL
+        </a>
+
+        <a
+          href="/tokenomics"
+          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
+        >
+          TOKENOMICS
+        </a>
+
+        <a
+          href="/merch"
+          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
+        >
+          MERCH
+        </a>
+
         <button
-          onClick={scrollToTop}
-          aria-label="Back to top"
-          className="fixed bottom-6 right-6 z-40 flex h-12 w-12 items-center justify-center bg-[#F5E900] text-[#003B73] shadow-xl transition hover:-translate-y-1 hover:bg-[#fff500]"
+          type="button"
+          onClick={() =>
+            window.dispatchEvent(
+              new Event("open-cookie-preferences")
+            )
+          }
+          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
         >
-          <ArrowUp size={18} />
+          COOKIE PREFERENCES
         </button>
-      )}
+
+      </div>
+
+    </div>
+
+  </div>
+
+</footer>
+
+
+{/* ============================================================
+    BACK TO TOP
+============================================================ */}
+
+{showTopButton && (
+  <button
+    onClick={scrollToTop}
+    aria-label="Back to top"
+    className="fixed bottom-6 right-6 z-40 flex h-12 w-12 items-center justify-center bg-[#F5E900] text-[#003B73] shadow-xl transition hover:-translate-y-1 hover:bg-[#fff500]"
+  >
+    <ArrowUp size={18} />
+  </button>
+)}
 
       <CookieConsent />
 

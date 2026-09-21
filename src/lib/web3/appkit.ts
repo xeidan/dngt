@@ -39,3 +39,14 @@ export const appKit = createAppKit({
     onramp: false,
   },
 });
+
+if (typeof window !== "undefined") {
+  const handleConnectWallet = () => {
+    appKit.open();
+  };
+
+  window.addEventListener(
+    "dngt:connect-wallet",
+    handleConnectWallet,
+  );
+}
