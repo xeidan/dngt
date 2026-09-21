@@ -1,5 +1,5 @@
 allowBuilds:
-  '@reown/appkit': set this to true or false
+  '@reown/appkit': false
   '@sentry/cli': false
   sharp: false
   unrs-resolver: false

@@ -1,87 +1,28 @@
 import { NextResponse } from "next/server";
-import Decimal from "decimal.js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const TOKEN_PRICE_NGN = new Decimal("5.25");
-const MIN_PURCHASE_NGN = new Decimal("5250");
-const MAX_PURCHASE_NGN = new Decimal("10762500000");
-const QUOTE_VALIDITY_SECONDS = 5 * 60;
+const TOKEN_PRICE_NGN = 5.25;
+const MINIMUM_PURCHASE_NGN = 5_250;
+const MAX_PRIMARY_PURCHASE_NGN = 10_762_500_000;
 
-type QuoteRequest = {
-  inputMode?: "NGN" | "USDC";
-  inputAmount?: number | string;
-};
+type InputMode = "NGN" | "USDC";
 
-type CoinGeckoResponse = {
-  tether?: {
-    ngn?: number;
-  };
-};
-
-/**
- * Get the authoritative USDC/NGN rate.
- *
- * IMPORTANT:
- * This rate is fetched server-side.
- * The browser cannot provide or override it.
- */
-async function getServerFxRate(): Promise<Decimal> {
-  const response = await fetch(
-    "https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=ngn",
-    {
-      method: "GET",
-      cache: "no-store",
-      headers: {
-        Accept: "application/json",
-      },
-      signal: AbortSignal.timeout(10000),
-    },
-  );
-
-  if (!response.ok) {
-    throw new Error(
-      `FX provider returned HTTP ${response.status}.`,
-    );
-  }
-
-  const data = (await response.json()) as CoinGeckoResponse;
-
-  const rate = data.tether?.ngn;
-
-  if (
-    typeof rate !== "number" ||
-    !Number.isFinite(rate) ||
-    rate <= 0
-  ) {
-    throw new Error("Invalid FX rate returned by provider.");
-  }
-
-  return new Decimal(rate.toString());
-}
-
-/**
- * Generate a unique quote reference.
- */
 function generateQuoteReference() {
-  const random = crypto
+  return `DNGT-Q-${Date.now()}-${crypto
     .randomUUID()
-    .replaceAll("-", "")
-    .slice(0, 16);
-
-  return `DNGT-Q-${Date.now()}-${random}`.toUpperCase();
+    .replace(/-/g, "")
+    .slice(0, 8)
+    .toUpperCase()}`;
 }
 
 export async function POST(request: Request) {
   try {
     /*
-     * ============================================================
-     * 1. AUTHENTICATE USER
-     * ============================================================
+     * 1. Require authenticated DNGT account.
      */
-
     const supabase = await createClient();
 
     const {
@@ -93,22 +34,22 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "You must be logged in to create a purchase quote.",
+            "Please log in or create an account before purchasing $DNGT.",
         },
         { status: 401 },
       );
     }
 
     /*
-     * ============================================================
-     * 2. PARSE REQUEST
-     * ============================================================
+     * 2. Parse request.
      */
-
-    let body: QuoteRequest;
+    let body: {
+      inputMode?: InputMode;
+      inputAmount?: number;
+    };
 
     try {
-      body = (await request.json()) as QuoteRequest;
+      body = await request.json();
     } catch {
       return NextResponse.json(
         {
@@ -119,171 +60,176 @@ export async function POST(request: Request) {
     }
 
     const inputMode = body.inputMode;
-
-    if (inputMode !== "NGN" && inputMode !== "USDC") {
-      return NextResponse.json(
-        {
-          error: "Invalid input mode.",
-        },
-        { status: 400 },
-      );
-    }
-
-    /*
-     * ============================================================
-     * 3. VALIDATE AMOUNT
-     * ============================================================
-     */
+    const inputAmount = Number(
+      body.inputAmount,
+    );
 
     if (
-      body.inputAmount === undefined ||
-      body.inputAmount === null ||
-      body.inputAmount === ""
+      inputMode !== "NGN" &&
+      inputMode !== "USDC"
     ) {
       return NextResponse.json(
         {
-          error: "Purchase amount is required.",
+          error:
+            "Payment currency must be NGN or USDC.",
         },
         { status: 400 },
       );
     }
 
-    let inputAmount: Decimal;
-
-    try {
-      inputAmount = new Decimal(String(body.inputAmount));
-    } catch {
+    if (
+      !Number.isFinite(inputAmount) ||
+      inputAmount <= 0
+    ) {
       return NextResponse.json(
         {
-          error: "Invalid purchase amount.",
-        },
-        { status: 400 },
-      );
-    }
-
-    if (!inputAmount.isFinite() || inputAmount.lte(0)) {
-      return NextResponse.json(
-        {
-          error: "Purchase amount must be greater than zero.",
+          error:
+            "Enter a valid purchase amount.",
         },
         { status: 400 },
       );
     }
 
     /*
-     * ============================================================
-     * 4. GET SERVER-SIDE FX RATE
-     * ============================================================
+     * 3. Get the current server-side USDC/NGN rate.
      *
-     * NEVER trust an FX rate sent by the browser.
+     * Never trust the browser's displayed FX rate.
      */
+    const baseUrl =
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      new URL(request.url).origin;
 
-    const fxRate = await getServerFxRate();
-
-    /*
-     * ============================================================
-     * 5. CONVERT INPUT TO NGN
-     * ============================================================
-     */
-
-    let amountNgn: Decimal;
-
-    if (inputMode === "NGN") {
-      amountNgn = inputAmount;
-    } else {
-      amountNgn = inputAmount.mul(fxRate);
-    }
-
-    /*
-     * ============================================================
-     * 6. ENFORCE PURCHASE LIMITS
-     * ============================================================
-     */
-
-    if (amountNgn.lt(MIN_PURCHASE_NGN)) {
-      return NextResponse.json(
-        {
-          error: `Minimum purchase is ₦${MIN_PURCHASE_NGN.toFixed(2)}.`,
-        },
-        { status: 400 },
-      );
-    }
-
-    if (amountNgn.gt(MAX_PURCHASE_NGN)) {
-      return NextResponse.json(
-        {
-          error: `Maximum primary purchase is ₦${MAX_PURCHASE_NGN.toFixed(2)}.`,
-        },
-        { status: 400 },
-      );
-    }
-
-    /*
-     * ============================================================
-     * 7. CALCULATE DNGT
-     * ============================================================
-     */
-
-    const tokenAmount = amountNgn.div(TOKEN_PRICE_NGN);
-
-    /*
-     * ============================================================
-     * 8. CALCULATE USDC PAYMENT
-     * ============================================================
-     *
-     * Uses the exact same FX snapshot.
-     */
-
-    const amountUsdc = amountNgn.div(fxRate);
-
-    /*
-     * ============================================================
-     * 9. CREATE EXPIRING QUOTE
-     * ============================================================
-     */
-
-    const expiresAt = new Date(
-      Date.now() + QUOTE_VALIDITY_SECONDS * 1000,
+    const fxResponse = await fetch(
+      `${baseUrl}/api/fx/usdc-ngn`,
+      {
+        cache: "no-store",
+      },
     );
 
-    const quoteReference = generateQuoteReference();
+    if (!fxResponse.ok) {
+      return NextResponse.json(
+        {
+          error:
+            "Unable to obtain the current USDC exchange rate.",
+        },
+        { status: 503 },
+      );
+    }
+
+    const fxData = await fxResponse.json();
+
+    const fxRate = Number(
+      fxData?.rate ??
+        fxData?.fxRate ??
+        fxData?.ngnPerUsdc,
+    );
+
+    if (
+      !Number.isFinite(fxRate) ||
+      fxRate <= 0
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Invalid USDC exchange rate.",
+        },
+        { status: 503 },
+      );
+    }
 
     /*
-     * ============================================================
-     * 10. CREATE QUOTE USING SERVER-ONLY ADMIN CLIENT
-     * ============================================================
-     *
-     * IMPORTANT:
-     *
-     * We deliberately DO NOT insert with the normal `supabase`
-     * client because purchase_quotes has no public INSERT policy.
-     *
-     * The service-role client is server-only and bypasses RLS.
-     *
-     * The browser never receives the service-role key.
+     * 4. Convert everything into NGN.
      */
+    const amountNgn =
+      inputMode === "NGN"
+        ? inputAmount
+        : inputAmount * fxRate;
 
-    const adminSupabase = createAdminClient();
+    const amountUsdc =
+      inputMode === "USDC"
+        ? inputAmount
+        : inputAmount / fxRate;
 
-    const { data: quote, error: quoteError } =
-      await adminSupabase
+    /*
+     * 5. Validate purchase limits using NGN value.
+     */
+    if (
+      amountNgn < MINIMUM_PURCHASE_NGN
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            `Minimum purchase is ₦${MINIMUM_PURCHASE_NGN.toLocaleString(
+              "en-NG",
+            )}.`,
+        },
+        { status: 400 },
+      );
+    }
+
+    if (
+      amountNgn >
+      MAX_PRIMARY_PURCHASE_NGN
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "This amount exceeds the maximum primary purchase.",
+        },
+        { status: 400 },
+      );
+    }
+
+    /*
+     * 6. Calculate DNGT.
+     */
+    const tokenAmount =
+      amountNgn / TOKEN_PRICE_NGN;
+
+    if (
+      !Number.isFinite(tokenAmount) ||
+      tokenAmount <= 0
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Unable to calculate token amount.",
+        },
+        { status: 400 },
+      );
+    }
+
+    /*
+     * 7. Quote expires in 10 minutes.
+     */
+    const expiresAt = new Date(
+      Date.now() + 10 * 60 * 1000,
+    ).toISOString();
+
+    const quoteReference =
+      generateQuoteReference();
+
+    /*
+     * 8. Create quote using service role.
+     *
+     * Browser never gets INSERT permission.
+     */
+    const admin = createAdminClient();
+
+    const { data: quote, error } =
+      await admin
         .from("purchase_quotes")
         .insert({
           user_id: user.id,
           quote_reference: quoteReference,
-
           input_mode: inputMode,
-          input_amount: inputAmount.toFixed(8),
-
-          fx_rate_ngn_per_usdc: fxRate.toFixed(8),
-
-          amount_ngn: amountNgn.toFixed(2),
-          amount_usdc: amountUsdc.toFixed(6),
-
-          token_price_ngn: TOKEN_PRICE_NGN.toFixed(2),
-          token_amount: tokenAmount.toFixed(6),
-
-          expires_at: expiresAt.toISOString(),
+          input_amount: inputAmount,
+          fx_rate_ngn_per_usdc: fxRate,
+          amount_ngn: amountNgn,
+          amount_usdc: amountUsdc,
+          token_price_ngn: TOKEN_PRICE_NGN,
+          token_amount: tokenAmount,
+          expires_at: expiresAt,
           status: "ACTIVE",
         })
         .select(
@@ -303,65 +249,77 @@ export async function POST(request: Request) {
         )
         .single();
 
-    /*
-     * ============================================================
-     * 11. HANDLE DATABASE ERROR
-     * ============================================================
-     */
-
-    if (quoteError || !quote) {
+    if (error || !quote) {
       console.error(
         "Purchase quote creation failed:",
-        quoteError,
+        error,
       );
 
       return NextResponse.json(
         {
-          error: "Unable to create purchase quote.",
+          error:
+            "Unable to create purchase quote.",
         },
         { status: 500 },
       );
     }
 
     /*
-     * ============================================================
-     * 12. RETURN QUOTE
-     * ============================================================
+     * 9. Return normalized quote.
      */
-
     return NextResponse.json({
       success: true,
 
       quote: {
         id: quote.id,
-        reference: quote.quote_reference,
 
-        inputMode: quote.input_mode,
-        inputAmount: quote.input_amount,
+        quoteReference:
+          quote.quote_reference,
 
-        fxRate: quote.fx_rate_ngn_per_usdc,
+        inputMode:
+          quote.input_mode,
 
-        amountNgn: quote.amount_ngn,
-        amountUsdc: quote.amount_usdc,
+        inputAmount:
+          Number(quote.input_amount),
 
-        tokenPriceNgn: quote.token_price_ngn,
-        tokenAmount: quote.token_amount,
+        fxRateNgnPerUsdc:
+          Number(
+            quote.fx_rate_ngn_per_usdc,
+          ),
 
-        expiresAt: quote.expires_at,
-        status: quote.status,
+        amountNgn:
+          Number(quote.amount_ngn),
+
+        amountUsdc:
+          Number(quote.amount_usdc),
+
+        tokenPriceNgn:
+          Number(quote.token_price_ngn),
+
+        tokenAmount:
+          Number(quote.token_amount),
+
+        expiresAt:
+          quote.expires_at,
+
+        status:
+          quote.status,
       },
     });
   } catch (error) {
-    console.error("Purchase quote API error:", error);
+    console.error(
+      "Purchase quote API error:",
+      error,
+    );
 
     return NextResponse.json(
       {
         error:
           error instanceof Error
             ? error.message
-            : "Unable to create purchase quote right now.",
+            : "Unable to create purchase quote.",
       },
-      { status: 503 },
+      { status: 500 },
     );
   }
 }

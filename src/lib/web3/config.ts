@@ -1,31 +1,31 @@
-import { createConfig, http } from "wagmi";
 import { base, baseSepolia } from "wagmi/chains";
-import { injected } from "wagmi/connectors";
+import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 
-const useMainnet =
+export const useMainnet =
   process.env.NEXT_PUBLIC_DNGT_CHAIN === "base";
 
 export const dngtChain = useMainnet
   ? base
   : baseSepolia;
 
-export const wagmiConfig = createConfig({
-  chains: useMainnet
-    ? [base]
-    : [baseSepolia],
-
-  connectors: [
-    injected(),
-  ],
-
-  transports: {
-    [base.id]: http(),
-    [baseSepolia.id]: http(),
-  },
-});
-
 export const USDC_ADDRESS = (
   useMainnet
     ? process.env.NEXT_PUBLIC_USDC_BASE_MAINNET
     : process.env.NEXT_PUBLIC_USDC_BASE_SEPOLIA
 ) as `0x${string}`;
+
+const projectId =
+  process.env.NEXT_PUBLIC_REOWN_PROJECT_ID;
+
+if (!projectId) {
+  throw new Error(
+    "Missing NEXT_PUBLIC_REOWN_PROJECT_ID",
+  );
+}
+
+export const REOWN_PROJECT_ID = projectId;
+
+export const wagmiAdapter = new WagmiAdapter({
+  networks: [dngtChain],
+  projectId,
+});
