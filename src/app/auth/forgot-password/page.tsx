@@ -33,9 +33,14 @@ export default function ForgotPasswordPage() {
     }
 
     try {
+      const redirectTo =
+        `${window.location.origin}/auth/callback?next=/auth/reset-password`;
+
+      console.log("DNGT PASSWORD RESET REDIRECT:", redirectTo);
+
       const { error: resetError } =
         await supabase.auth.resetPasswordForEmail(email, {
-          redirectTo: `${window.location.origin}/auth/callback?next=/auth/reset-password`,
+          redirectTo,
         });
 
       if (resetError) {
