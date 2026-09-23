@@ -34,6 +34,7 @@ const navigation = [
       },
     ],
   },
+
   {
     title: "SALES",
     items: [
@@ -59,6 +60,7 @@ const navigation = [
       },
     ],
   },
+
   {
     title: "MANAGEMENT",
     items: [
@@ -84,6 +86,7 @@ const navigation = [
       },
     ],
   },
+
   {
     title: "TRANSPARENCY",
     items: [
@@ -123,7 +126,10 @@ export default function AdminSidebar() {
       {/* NAVIGATION */}
       <div className="flex-1 overflow-y-auto px-4 py-6">
         {navigation.map((section) => (
-          <div key={section.title} className="mb-7">
+          <div
+            key={section.title}
+            className="mb-7"
+          >
             <div className="mb-3 px-3 text-[8px] font-black tracking-[0.2em] text-white/30">
               {section.title}
             </div>
@@ -135,7 +141,9 @@ export default function AdminSidebar() {
                 const active =
                   pathname === item.href ||
                   (item.href !== "/admin" &&
-                    pathname.startsWith(item.href));
+                    pathname.startsWith(
+                      `${item.href}/`,
+                    ));
 
                 return (
                   <Link
@@ -147,13 +155,18 @@ export default function AdminSidebar() {
                         : "text-white/55 hover:bg-white/5 hover:text-white"
                     }`}
                   >
-                    <Icon size={15} strokeWidth={2.2} />
+                    <Icon
+                      size={15}
+                      strokeWidth={2.2}
+                    />
 
                     <span className="flex-1 text-[9px] font-black tracking-[0.1em]">
                       {item.label.toUpperCase()}
                     </span>
 
-                    {active && <ChevronRight size={13} />}
+                    {active && (
+                      <ChevronRight size={13} />
+                    )}
                   </Link>
                 );
               })}
@@ -162,14 +175,45 @@ export default function AdminSidebar() {
         ))}
       </div>
 
-      {/* BOTTOM */}
-      <div className="border-t border-white/10 p-4 space-y-1">
+      {/* SETTINGS / SECURITY / SIGN OUT */}
+      <div className="space-y-1 border-t border-white/10 p-4">
         <Link
           href="/admin/settings"
-          className="flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] text-white/45 transition hover:bg-white/5 hover:text-white"
+          className={`flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] transition ${
+            pathname === "/admin/settings"
+              ? "bg-[#F5E900] text-[#003B73]"
+              : "text-white/45 hover:bg-white/5 hover:text-white"
+          }`}
         >
           <Settings size={15} />
-          SETTINGS
+          <span className="flex-1">SETTINGS</span>
+
+          {pathname === "/admin/settings" && (
+            <ChevronRight size={13} />
+          )}
+        </Link>
+
+        <Link
+          href="/admin/settings/security"
+          className={`flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] transition ${
+            pathname === "/admin/settings/security" ||
+            pathname.startsWith(
+              "/admin/settings/security/",
+            )
+              ? "bg-[#F5E900] text-[#003B73]"
+              : "text-white/45 hover:bg-white/5 hover:text-white"
+          }`}
+        >
+          <Shield size={15} />
+          <span className="flex-1">SECURITY</span>
+
+          {(pathname ===
+            "/admin/settings/security" ||
+            pathname.startsWith(
+              "/admin/settings/security/",
+            )) && (
+            <ChevronRight size={13} />
+          )}
         </Link>
 
         <button
@@ -178,7 +222,7 @@ export default function AdminSidebar() {
           className="flex w-full items-center gap-3 px-3 py-3 text-left text-[9px] font-black tracking-[0.12em] text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
         >
           <LogOut size={15} />
-          SIGN OUT
+          <span className="flex-1">SIGN OUT</span>
         </button>
       </div>
     </aside>
