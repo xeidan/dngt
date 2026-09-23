@@ -106,7 +106,7 @@ export default async function AdminDashboard() {
               DNGT CONTROL CENTRE
             </div>
 
-            <h1 className="text-4xl font-black tracking-[-0.05em] md:text-5xl">
+            <h1 className="text-4xl  text-[#0057A8] tracking-[-0.05em] md:text-5xl">
               OVERVIEW.
             </h1>
 
