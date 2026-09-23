@@ -17,6 +17,21 @@ const transferEvent = parseAbiItem(
   "event Transfer(address indexed from, address indexed to, uint256 value)",
 );
 
+function formatUsdcAmount(raw: bigint): string {
+  const decimals = BigInt(1000000);
+  const whole = raw / decimals;
+  const fraction = raw % decimals;
+
+  if (fraction === BigInt(0)) {
+    return whole.toString();
+  }
+
+  return `${whole}.${fraction
+    .toString()
+    .padStart(6, "0")
+    .replace(/0+$/, "")}`;
+}
+
 function getChainConfig() {
   const isMainnet =
     process.env.NEXT_PUBLIC_DNGT_CHAIN === "base";
@@ -1002,28 +1017,23 @@ for (
         blockNumber:
           Number(receipt.blockNumber),
         receivedAmountUsdc:
-          payment.expected_amount_usdc,
+  formatUsdcAmount(verifiedAmount),
       },
     );
 
     const {
-      data: finalized,
-      error: finalizeError,
-    } = await admin.rpc(
-      "finalize_dngt_purchase",
-      {
-        p_payment_id:
-          payment.id,
-        p_tx_hash:
-          txHash,
-        p_block_number:
-          Number(
-            receipt.blockNumber,
-          ),
-        p_received_amount_usdc:
-          payment.expected_amount_usdc,
-      },
-    );
+        data: finalized,
+        error: finalizeError,
+        } = await admin.rpc(
+        "finalize_dngt_purchase",
+        {
+            p_payment_id: payment.id,
+            p_tx_hash: txHash,
+            p_block_number: Number(receipt.blockNumber),
+            p_received_amount_usdc:
+            formatUsdcAmount(verifiedAmount),
+        },
+        );
 
     console.log(
       "DNGT FINALIZATION RESULT:",
