@@ -11,6 +11,7 @@ import {
   LockKeyhole,
   ShieldCheck,
   Wallet,
+  Clock3,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -469,52 +470,61 @@ export default function DashboardPage() {
             ACTIVITY
         ======================================================== */}
 
-        <section className="border border-[#003B73]/10 bg-white">
-          <div className="flex items-end justify-between gap-4 border-b border-[#003B73]/10 px-6 py-5 md:px-8">
-            <div>
-              <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
-                ACTIVITY
-              </div>
+<section className="overflow-hidden border border-[#003B73]/10 bg-white">
+  <div className="flex items-center justify-between gap-6 border-b border-[#003B73]/10 px-6 py-5 md:px-8">
+    <div>
+      <div className="text-[8px] font-black uppercase tracking-[0.2em] text-[#003B73]/40">
+        Account activity
+      </div>
 
-              <h2 className="mt-1.5 text-xl font-black tracking-[-0.04em] text-[#003B73]">
-                RECENT ACTIVITY
-              </h2>
-            </div>
+      <h2 className="mt-1.5 text-xl font-black uppercase tracking-[-0.04em] text-[#003B73]">
+        Recent activity
+      </h2>
+    </div>
 
-            <span className="hidden text-[7px] font-black tracking-[0.14em] text-[#003B73]/25 sm:block">
-              YOUR ACCOUNT
-            </span>
-          </div>
+    <Link
+      href="/dashboard/activity"
+      className="shrink-0 text-[8px] font-black uppercase tracking-[0.16em] text-[#003B73] transition-opacity hover:opacity-60"
+    >
+      View all
+    </Link>
+  </div>
 
-          <div className="max-h-[520px] overflow-y-auto divide-y divide-[#003B73]/10">
-            {loading ? (
-              <div className="px-6 py-10 text-[9px] font-black tracking-[0.14em] text-[#003B73]/30 md:px-8">
-                LOADING ACCOUNT ACTIVITY...
-              </div>
-            ) : activity.length ? (
-              activity.map((item) => (
-                <ActivityRow
-                  key={item.key}
-                  icon={item.icon}
-                  title={item.title}
-                  detail={item.detail}
-                  value={item.value}
-                />
-              ))
-            ) : (
-              <div className="px-6 py-10 md:px-8">
-                <div className="text-[9px] font-black tracking-[0.14em] text-[#003B73]">
-                  NO ACTIVITY YET
-                </div>
+  <div className="max-h-[520px] overflow-y-auto divide-y divide-[#003B73]/10">
+    {loading ? (
+      <div className="flex min-h-[180px] items-center justify-center px-6 py-10 md:px-8">
+        <div className="text-[9px] font-black uppercase tracking-[0.16em] text-[#003B73]/30">
+          Loading activity...
+        </div>
+      </div>
+    ) : activity.length ? (
+      activity.map((item) => (
+        <ActivityRow
+          key={item.key}
+          icon={item.icon}
+          title={item.title}
+          detail={item.detail}
+          value={item.value}
+        />
+      ))
+    ) : (
+      <div className="flex min-h-[180px] flex-col items-center justify-center px-6 py-12 text-center md:px-8">
+        <div className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 bg-[#F4F4F0] text-[#003B73]/40">
+          <Clock3 size={15} />
+        </div>
 
-                <p className="mt-2 text-[10px] leading-5 text-[#071A2F]/40">
-                  Your purchases, wallet connections and token activity will
-                  appear here.
-                </p>
-              </div>
-            )}
-          </div>
-        </section>
+        <div className="mt-4 text-[9px] font-black uppercase tracking-[0.16em] text-[#003B73]">
+          No activity yet
+        </div>
+
+        <p className="mt-2 max-w-xs text-[10px] leading-5 text-[#071A2F]/40">
+          Your purchases, wallet connections and token activity will appear
+          here.
+        </p>
+      </div>
+    )}
+  </div>
+</section>
 
         {/* ========================================================
             DISCLAIMER
