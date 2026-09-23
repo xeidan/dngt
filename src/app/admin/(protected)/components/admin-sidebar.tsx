@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import {
   Activity,
   BarChart3,
@@ -10,6 +11,7 @@ import {
   FileText,
   Gift,
   LayoutDashboard,
+  LogOut,
   Settings,
   Shield,
   Users,
@@ -96,6 +98,14 @@ const navigation = [
 
 export default function AdminSidebar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const supabase = createClient();
+
+  async function handleLogout() {
+    await supabase.auth.signOut();
+    router.replace("/admin/login");
+    router.refresh();
+  }
 
   return (
     <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 border-r border-[#003B73]/10 bg-[#002A52] text-white lg:flex lg:flex-col">
@@ -153,14 +163,23 @@ export default function AdminSidebar() {
       </div>
 
       {/* BOTTOM */}
-      <div className="border-t border-white/10 p-4">
+      <div className="border-t border-white/10 p-4 space-y-1">
         <Link
           href="/admin/settings"
-          className="flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] text-white/45 hover:text-white"
+          className="flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] text-white/45 transition hover:bg-white/5 hover:text-white"
         >
           <Settings size={15} />
           SETTINGS
         </Link>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 px-3 py-3 text-left text-[9px] font-black tracking-[0.12em] text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
+        >
+          <LogOut size={15} />
+          SIGN OUT
+        </button>
       </div>
     </aside>
   );
