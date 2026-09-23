@@ -106,15 +106,20 @@ export default function AdminSidebar() {
 
   async function handleLogout() {
     await supabase.auth.signOut();
+
     router.replace("/admin/login");
     router.refresh();
   }
 
   return (
     <aside className="fixed left-0 top-0 z-40 hidden h-screen w-64 border-r border-[#003B73]/10 bg-[#002A52] text-white lg:flex lg:flex-col">
+
       {/* LOGO */}
       <div className="flex h-20 items-center border-b border-white/10 px-6">
-        <Link href="/admin">
+        <Link
+          href="/admin"
+          className="flex items-center"
+        >
           <img
             src="/dngt-header-logo.png"
             alt="DNGT"
@@ -130,20 +135,24 @@ export default function AdminSidebar() {
             key={section.title}
             className="mb-7"
           >
+            {/* SECTION TITLE */}
             <div className="mb-3 px-3 text-[8px] font-black tracking-[0.2em] text-white/30">
               {section.title}
             </div>
 
+            {/* ITEMS */}
             <div className="space-y-1">
               {section.items.map((item) => {
                 const Icon = item.icon;
 
+                /*
+                 * IMPORTANT:
+                 * Exact matching prevents /admin/sales
+                 * from also being active when viewing
+                 * /admin/sales/purchases.
+                 */
                 const active =
-                  pathname === item.href ||
-                  (item.href !== "/admin" &&
-                    pathname.startsWith(
-                      `${item.href}/`,
-                    ));
+                  pathname === item.href;
 
                 return (
                   <Link
@@ -177,6 +186,8 @@ export default function AdminSidebar() {
 
       {/* SETTINGS / SECURITY / SIGN OUT */}
       <div className="space-y-1 border-t border-white/10 p-4">
+
+        {/* SETTINGS */}
         <Link
           href="/admin/settings"
           className={`flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] transition ${
@@ -186,43 +197,49 @@ export default function AdminSidebar() {
           }`}
         >
           <Settings size={15} />
-          <span className="flex-1">SETTINGS</span>
+
+          <span className="flex-1">
+            SETTINGS
+          </span>
 
           {pathname === "/admin/settings" && (
             <ChevronRight size={13} />
           )}
         </Link>
 
+        {/* SECURITY */}
         <Link
           href="/admin/settings/security"
           className={`flex items-center gap-3 px-3 py-3 text-[9px] font-black tracking-[0.12em] transition ${
-            pathname === "/admin/settings/security" ||
-            pathname.startsWith(
-              "/admin/settings/security/",
-            )
+            pathname ===
+            "/admin/settings/security"
               ? "bg-[#F5E900] text-[#003B73]"
               : "text-white/45 hover:bg-white/5 hover:text-white"
           }`}
         >
           <Shield size={15} />
-          <span className="flex-1">SECURITY</span>
 
-          {(pathname ===
-            "/admin/settings/security" ||
-            pathname.startsWith(
-              "/admin/settings/security/",
-            )) && (
+          <span className="flex-1">
+            SECURITY
+          </span>
+
+          {pathname ===
+            "/admin/settings/security" && (
             <ChevronRight size={13} />
           )}
         </Link>
 
+        {/* SIGN OUT */}
         <button
           type="button"
           onClick={handleLogout}
           className="flex w-full items-center gap-3 px-3 py-3 text-left text-[9px] font-black tracking-[0.12em] text-red-300 transition hover:bg-red-500/10 hover:text-red-200"
         >
           <LogOut size={15} />
-          <span className="flex-1">SIGN OUT</span>
+
+          <span className="flex-1">
+            SIGN OUT
+          </span>
         </button>
       </div>
     </aside>
