@@ -247,45 +247,50 @@ export default function DashboardPage() {
   const walletAddress = primaryWallet?.address || "";
 
   const activity = [
-    ...(latestPurchase
-      ? [
-          {
-            key: "purchase",
-            icon: <Check size={14} />,
-            title: "$DNGT PURCHASE",
-            detail:
-              latestPurchase.payment_status === "CONFIRMED"
-                ? "Payment confirmed"
-                : `Payment ${latestPurchase.payment_status.toLowerCase()}`,
-            value: `+${formatNumber(purchaseTokens)} $DNGT`,
-          },
-        ]
-      : []),
+  ...purchases.map((purchase) => ({
+    key: `purchase-${purchase.id}`,
+    icon: <Check size={14} />,
+    title: "$DNGT PURCHASE",
+    detail: `${purchase.payment_status === "CONFIRMED" ? "Payment confirmed" : `Payment ${purchase.payment_status.toLowerCase()}`} · ${new Date(
+      purchase.created_at,
+    ).toLocaleDateString("en-NG", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })}`,
+    value: `+${formatNumber(purchase.token_amount)} $DNGT`,
+  })),
 
-    ...(primaryWallet
-      ? [
-          {
-            key: "wallet",
-            icon: <Wallet size={14} />,
-            title: "WALLET CONNECTED",
-            detail: `${primaryWallet.network} network`,
-            value: shortenAddress(primaryWallet.address),
-          },
-        ]
-      : []),
+  ...(primaryWallet
+    ? [
+        {
+          key: `wallet-${primaryWallet.id}`,
+          icon: <Wallet size={14} />,
+          title: "WALLET CONNECTED",
+          detail: `${primaryWallet.network} network · ${new Date(
+            primaryWallet.created_at,
+          ).toLocaleDateString("en-NG", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })}`,
+          value: shortenAddress(primaryWallet.address),
+        },
+      ]
+    : []),
 
-    ...(balance && lockedTokens > 0
-      ? [
-          {
-            key: "locked",
-            icon: <LockKeyhole size={14} />,
-            title: "TOKENS LOCKED",
-            detail: "Transferability opens October 13",
-            value: "LOCKED",
-          },
-        ]
-      : []),
-  ];
+  ...(balance && lockedTokens > 0
+    ? [
+        {
+          key: "locked",
+          icon: <LockKeyhole size={14} />,
+          title: "TOKENS LOCKED",
+          detail: "Transferability opens October 13",
+          value: "LOCKED",
+        },
+      ]
+    : []),
+];
 
   async function copyWallet() {
     if (!walletAddress) return;
@@ -481,7 +486,7 @@ export default function DashboardPage() {
             </span>
           </div>
 
-          <div className="divide-y divide-[#003B73]/10">
+          <div className="max-h-[520px] overflow-y-auto divide-y divide-[#003B73]/10">
             {loading ? (
               <div className="px-6 py-10 text-[9px] font-black tracking-[0.14em] text-[#003B73]/30 md:px-8">
                 LOADING ACCOUNT ACTIVITY...
