@@ -8,9 +8,10 @@ const PROTECTED_ROUTES = [
   "/tokenomics",
 ];
 
-function isProtectedRoute(
-  pathname: string,
-) {
+const ADMIN_ROUTE = "/admin";
+const ADMIN_LOGIN_ROUTE = "/admin/login";
+
+function isProtectedRoute(pathname: string) {
   return PROTECTED_ROUTES.some(
     (route) =>
       pathname === route ||
@@ -18,94 +19,99 @@ function isProtectedRoute(
   );
 }
 
-export async function proxy(
-  request: NextRequest,
-) {
+function isAdminRoute(pathname: string) {
+  return (
+    pathname === ADMIN_ROUTE ||
+    pathname.startsWith(`${ADMIN_ROUTE}/`)
+  );
+}
+
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request,
   });
 
-  const supabase =
-    createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return request.cookies.getAll();
-          },
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
 
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(
-              ({
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(
+            ({ name, value, options }) => {
+              request.cookies.set(name, value);
+
+              response = NextResponse.next({
+                request,
+              });
+
+              response.cookies.set(
                 name,
                 value,
                 options,
-              }) => {
-                request.cookies.set(
-                  name,
-                  value,
-                );
-
-                response = NextResponse.next({
-                  request,
-                });
-
-                response.cookies.set(
-                  name,
-                  value,
-                  options,
-                );
-              },
-            );
-          },
+              );
+            },
+          );
         },
       },
-    );
-
-  /*
-   * IMPORTANT:
-   *
-   * getUser() validates the current Supabase
-   * session against Supabase.
-   *
-   * Do not use getSession() here as the
-   * authorization check.
-   */
+    },
+  );
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname =
-    request.nextUrl.pathname;
+  const pathname = request.nextUrl.pathname;
 
-  if (
-    isProtectedRoute(pathname) &&
-    !user
-  ) {
-    const loginUrl =
-      request.nextUrl.clone();
+  /*
+   * ADMIN LOGIN
+   *
+   * This route must remain publicly accessible.
+   */
+  if (pathname === ADMIN_LOGIN_ROUTE) {
+    return response;
+  }
 
-    loginUrl.pathname = "/login";
+  /*
+   * ADMIN AREA
+   *
+   * Authentication is required before entering
+   * any /admin route.
+   *
+   * The admin role itself is checked server-side
+   * by the admin layout.
+   */
+  if (isAdminRoute(pathname) && !user) {
+    const loginUrl = request.nextUrl.clone();
 
-    /*
-     * Preserve the exact protected destination.
-     *
-     * /tokenomics
-     *     ↓
-     * /login?next=/tokenomics
-     */
+    loginUrl.pathname = ADMIN_LOGIN_ROUTE;
 
     loginUrl.searchParams.set(
       "next",
-      pathname +
-        request.nextUrl.search,
+      pathname + request.nextUrl.search,
     );
 
-    return NextResponse.redirect(
-      loginUrl,
+    return NextResponse.redirect(loginUrl);
+  }
+
+  /*
+   * NORMAL APPLICATION PROTECTED ROUTES
+   */
+  if (isProtectedRoute(pathname) && !user) {
+    const loginUrl = request.nextUrl.clone();
+
+    loginUrl.pathname = "/login";
+
+    loginUrl.searchParams.set(
+      "next",
+      pathname + request.nextUrl.search,
     );
+
+    return NextResponse.redirect(loginUrl);
   }
 
   return response;
@@ -113,10 +119,6 @@ export async function proxy(
 
 export const config = {
   matcher: [
-    /*
-     * Run on application routes but skip
-     * Next.js internals and static assets.
-     */
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };
