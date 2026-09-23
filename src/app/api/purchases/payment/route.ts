@@ -1,13 +1,26 @@
 import { NextResponse } from "next/server";
 import { getAddress } from "viem";
-
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  console.log("========== DNGT PAYMENT SESSION START ==========");
+  const supabase = await createClient();
 
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  console.log("AUTH USER ID:", user?.id ?? null);
+console.log("AUTH USER EMAIL:", user?.email ?? null);
+
+  if (authError) {
+    console.error("AUTH LOOKUP ERROR:", authError);
+  }
+
+  const admin = createAdminClient();
   try {
     // --------------------------------------------------
     // 1. Parse request body
@@ -578,7 +591,7 @@ export async function POST(request: Request) {
          * This requires purchase_payments.user_id
          * to allow NULL.
          */
-        user_id: null,
+        user_id: user?.id ?? null,
         quote_id: quote.id,
         wallet_address: walletAddress,
         network,
