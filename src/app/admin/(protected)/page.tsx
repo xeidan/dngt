@@ -101,7 +101,7 @@ export default async function AdminDashboard() {
         {/* HEADER */}
         <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
           <div>
-            <div className="mb-3 flex items-center gap-3 text-[9px] font-black tracking-[0.2em] text-[#0057A8]">
+            <div className="mb-3 flex items-center gap-3 text-[9px] text-[#0057A8] tracking-[0.2em] text-[#0057A8]">
               <span className="h-[2px] w-7 bg-[#F5E900]" />
               DNGT CONTROL CENTRE
             </div>
@@ -119,7 +119,7 @@ export default async function AdminDashboard() {
           <div className="flex items-center gap-2 border border-[#003B73]/10 bg-white px-4 py-3">
             <span className="h-2 w-2 rounded-full bg-[#24A148]" />
 
-            <span className="text-[9px] font-black tracking-[0.15em]">
+            <span className="text-[9px] text-[#0057A8] tracking-[0.15em]">
               SYSTEM OPERATIONAL
             </span>
           </div>
@@ -170,11 +170,11 @@ export default async function AdminDashboard() {
 
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
+                <div className="text-[8px] text-[#0057A8] tracking-[0.18em] text-[#003B73]/40">
                   PRIMARY SALE
                 </div>
 
-                <h2 className="mt-2 text-xl font-black">
+                <h2 className="mt-2 text-xl text-[#0057A8]">
                   SALE PROGRESS
                 </h2>
               </div>
@@ -184,21 +184,21 @@ export default async function AdminDashboard() {
 
             <div className="mt-8 flex items-end justify-between">
               <div>
-                <div className="text-3xl font-black">
+                <div className="text-3xl text-[#0057A8]">
                   {formatNumber(dngtSold)}
                 </div>
 
-                <div className="mt-1 text-[9px] font-black tracking-[0.12em] text-[#003B73]/35">
+                <div className="mt-1 text-[9px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                   DNGT SOLD
                 </div>
               </div>
 
               <div className="text-right">
-                <div className="text-sm font-black">
+                <div className="text-sm text-[#0057A8]">
                   2.05B
                 </div>
 
-                <div className="mt-1 text-[9px] font-black tracking-[0.12em] text-[#003B73]/35">
+                <div className="mt-1 text-[9px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                   SALE ALLOCATION
                 </div>
               </div>
@@ -213,7 +213,7 @@ export default async function AdminDashboard() {
               />
             </div>
 
-            <div className="mt-3 flex justify-between text-[9px] font-black tracking-[0.1em] text-[#003B73]/35">
+            <div className="mt-3 flex justify-between text-[9px] text-[#0057A8] tracking-[0.1em] text-[#003B73]/35">
               <span>{saleProgress.toFixed(2)}% SOLD</span>
               <span>₦5.25 / DNGT</span>
             </div>
@@ -225,11 +225,11 @@ export default async function AdminDashboard() {
 
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-[8px] font-black tracking-[0.18em] text-white/40">
+                <div className="text-[8px] text-[#0057A8] tracking-[0.18em] text-white/40">
                   LIQUIDITY
                 </div>
 
-                <h2 className="mt-2 text-xl font-black">
+                <h2 className="mt-2 text-xl text-[#0057A8]">
                   LIQUIDITY RESERVE
                 </h2>
               </div>
@@ -238,13 +238,13 @@ export default async function AdminDashboard() {
             </div>
 
             <div className="mt-8">
-              <div className="text-4xl font-black">
+              <div className="text-4xl text-[#0057A8]">
                 ${liquidityReserve.toLocaleString(undefined, {
                   maximumFractionDigits: 2,
                 })}
               </div>
 
-              <div className="mt-2 text-[9px] font-black tracking-[0.12em] text-white/40">
+              <div className="mt-2 text-[9px] text-[#0057A8] tracking-[0.12em] text-white/40">
                 15% OF CONFIRMED SALES
               </div>
 
@@ -269,11 +269,11 @@ export default async function AdminDashboard() {
         <section className="mt-5 border border-[#003B73]/10 bg-white">
 
           <div className="border-b border-[#003B73]/10 p-5 md:p-6">
-            <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
+            <div className="text-[8px] text-[#0057A8] tracking-[0.18em] text-[#003B73]/40">
               SALES
             </div>
 
-            <h2 className="mt-1 text-lg font-black">
+            <h2 className="mt-1 text-lg text-[#0057A8]">
               RECENT PURCHASES
             </h2>
           </div>
@@ -282,23 +282,23 @@ export default async function AdminDashboard() {
             <table className="w-full min-w-[750px]">
               <thead>
                 <tr className="border-b border-[#003B73]/10 text-left">
-                  <th className="px-6 py-4 text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                  <th className="px-6 py-4 text-[8px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                     PURCHASE
                   </th>
 
-                  <th className="px-6 py-4 text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                  <th className="px-6 py-4 text-[8px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                     AMOUNT
                   </th>
 
-                  <th className="px-6 py-4 text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                  <th className="px-6 py-4 text-[8px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                     DNGT
                   </th>
 
-                  <th className="px-6 py-4 text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                  <th className="px-6 py-4 text-[8px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                     PAYMENT
                   </th>
 
-                  <th className="px-6 py-4 text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                  <th className="px-6 py-4 text-[8px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
                     SETTLEMENT
                   </th>
                 </tr>
@@ -309,7 +309,7 @@ export default async function AdminDashboard() {
                   <tr>
                     <td
                       colSpan={5}
-                      className="px-6 py-12 text-center text-[9px] font-black tracking-[0.12em] text-[#003B73]/25"
+                      className="px-6 py-12 text-center text-[9px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/25"
                     >
                       NO PURCHASES YET
                     </td>
@@ -321,7 +321,7 @@ export default async function AdminDashboard() {
                       className="border-b border-[#003B73]/7 last:border-0"
                     >
                       <td className="px-6 py-4">
-                        <div className="text-[10px] font-black">
+                        <div className="text-[10px] text-[#0057A8]">
                           {purchase.purchase_reference}
                         </div>
 
@@ -336,7 +336,7 @@ export default async function AdminDashboard() {
                         ).toLocaleString()}
                       </td>
 
-                      <td className="px-6 py-4 text-[10px] font-black">
+                      <td className="px-6 py-4 text-[10px] text-[#0057A8]">
                         {formatNumber(
                           Number(purchase.token_amount),
                         )}
@@ -427,14 +427,14 @@ function StatCard({
   return (
     <div className="border border-[#003B73]/10 bg-white p-5 md:p-6">
       <div className="flex items-start justify-between">
-        <div className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/40">
+        <div className="text-[8px] text-[#0057A8] tracking-[0.14em] text-[#003B73]/40">
           {label}
         </div>
 
         <Icon size={16} className="text-[#0057A8]" />
       </div>
 
-      <div className="mt-5 text-3xl font-black tracking-[-0.05em]">
+      <div className="mt-5 text-3xl text-[#0057A8] tracking-[-0.05em]">
         {value}
       </div>
 
@@ -454,11 +454,11 @@ function LiquidityRow({
 }) {
   return (
     <div className="flex items-center justify-between border-b border-white/10 pb-3">
-      <span className="text-[8px] font-black tracking-[0.14em] text-white/40">
+      <span className="text-[8px] text-[#0057A8] tracking-[0.14em] text-white/40">
         {label}
       </span>
 
-      <span className="text-sm font-black">{value}</span>
+      <span className="text-sm text-[#0057A8]">{value}</span>
     </div>
   );
 }
@@ -478,11 +478,11 @@ function StatusSection({
   return (
     <section className="border border-[#003B73]/10 bg-white">
       <div className="border-b border-[#003B73]/10 p-5 md:p-6">
-        <div className="text-[8px] font-black tracking-[0.18em] text-[#003B73]/40">
+        <div className="text-[8px] text-[#0057A8] tracking-[0.18em] text-[#003B73]/40">
           {label}
         </div>
 
-        <h2 className="mt-1 text-lg font-black">
+        <h2 className="mt-1 text-lg text-[#0057A8]">
           {title}
         </h2>
       </div>
@@ -490,11 +490,11 @@ function StatusSection({
       <div className="grid grid-cols-3 divide-x divide-[#003B73]/10">
         {items.map((item) => (
           <div key={item.label} className="p-5 md:p-6">
-            <div className="text-2xl font-black">
+            <div className="text-2xl text-[#0057A8]">
               {item.value}
             </div>
 
-            <div className="mt-2 text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+            <div className="mt-2 text-[8px] text-[#0057A8] tracking-[0.12em] text-[#003B73]/35">
               {item.label}
             </div>
           </div>
@@ -515,7 +515,7 @@ function Status({ status }: { status: string }) {
 
   return (
     <span
-      className={`inline-flex px-2 py-1 text-[8px] font-black tracking-[0.08em] ${
+      className={`inline-flex px-2 py-1 text-[8px] text-[#0057A8] tracking-[0.08em] ${
         positive
           ? "bg-green-50 text-green-700"
           : negative
