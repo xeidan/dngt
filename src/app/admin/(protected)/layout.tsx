@@ -28,10 +28,22 @@ export default async function AdminLayout({
     redirect("/");
   }
 
+  const { data: aal, error: aalError } =
+    await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (
+    aalError ||
+    aal.currentLevel !== "aal2"
+  ) {
+    redirect("/admin/mfa");
+  }
+
   return (
     <div className="min-h-screen bg-[#F4F6F7]">
       <AdminSidebar />
-      <main className="lg:ml-64">{children}</main>
+      <main className="lg:ml-64">
+        {children}
+      </main>
     </div>
   );
 }
