@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -19,11 +20,28 @@ function generateQuoteReference() {
 
 export async function POST(request: Request) {
   try {
+    // --------------------------------------------------
+    // 1. Get authenticated Supabase user
+    // --------------------------------------------------
 
+    const supabase = await createClient();
 
-    /*
-     * 2. Parse request.
-     */
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError) {
+      console.error("AUTH LOOKUP ERROR:", authError);
+    }
+
+    console.log("AUTH USER ID:", user?.id ?? null);
+    console.log("AUTH USER EMAIL:", user?.email ?? null);
+
+    // --------------------------------------------------
+    // 2. Parse request
+    // --------------------------------------------------
+
     let body: {
       inputMode?: InputMode;
       inputAmount?: number;
@@ -41,9 +59,7 @@ export async function POST(request: Request) {
     }
 
     const inputMode = body.inputMode;
-    const inputAmount = Number(
-      body.inputAmount,
-    );
+    const inputAmount = Number(body.inputAmount);
 
     if (
       inputMode !== "NGN" &&
@@ -71,11 +87,10 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * 3. Get the current server-side USDC/NGN rate.
-     *
-     * Never trust the browser's displayed FX rate.
-     */
+    // --------------------------------------------------
+    // 3. Get current server-side USDC/NGN rate
+    // --------------------------------------------------
+
     const baseUrl =
       process.env.NEXT_PUBLIC_SITE_URL ||
       new URL(request.url).origin;
@@ -118,9 +133,10 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * 4. Convert everything into NGN.
-     */
+    // --------------------------------------------------
+    // 4. Convert everything into NGN
+    // --------------------------------------------------
+
     const amountNgn =
       inputMode === "NGN"
         ? inputAmount
@@ -131,9 +147,10 @@ export async function POST(request: Request) {
         ? inputAmount
         : inputAmount / fxRate;
 
-    /*
-     * 5. Validate purchase limits using NGN value.
-     */
+    // --------------------------------------------------
+    // 5. Validate purchase limits
+    // --------------------------------------------------
+
     if (
       amountNgn < MINIMUM_PURCHASE_NGN
     ) {
@@ -161,9 +178,10 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * 6. Calculate DNGT.
-     */
+    // --------------------------------------------------
+    // 6. Calculate DNGT
+    // --------------------------------------------------
+
     const tokenAmount =
       amountNgn / TOKEN_PRICE_NGN;
 
@@ -180,9 +198,10 @@ export async function POST(request: Request) {
       );
     }
 
-    /*
-     * 7. Quote expires in 10 minutes.
-     */
+    // --------------------------------------------------
+    // 7. Quote expires in 10 minutes
+    // --------------------------------------------------
+
     const expiresAt = new Date(
       Date.now() + 10 * 60 * 1000,
     ).toISOString();
@@ -190,68 +209,93 @@ export async function POST(request: Request) {
     const quoteReference =
       generateQuoteReference();
 
-    /*
-     * 8. Create quote using service role.
-     *
-     * Browser never gets INSERT permission.
-     */
+    // --------------------------------------------------
+    // 8. Create quote using service role
+    // --------------------------------------------------
+
     const admin = createAdminClient();
 
-    const { data: quote, error } =
-      await admin
-        .from("purchase_quotes")
-        .insert({
-          user_id: null,
-          quote_reference: quoteReference,
-          input_mode: inputMode,
-          input_amount: inputAmount,
-          fx_rate_ngn_per_usdc: fxRate,
-          amount_ngn: amountNgn,
-          amount_usdc: amountUsdc,
-          token_price_ngn: TOKEN_PRICE_NGN,
-          token_amount: tokenAmount,
-          expires_at: expiresAt,
-          status: "ACTIVE",
-        })
-        .select(
-          `
-            id,
-            quote_reference,
-            input_mode,
-            input_amount,
-            fx_rate_ngn_per_usdc,
-            amount_ngn,
-            amount_usdc,
-            token_price_ngn,
-            token_amount,
-            expires_at,
-            status
-          `,
-        )
-        .single();
+    const {
+      data: quote,
+      error,
+    } = await admin
+      .from("purchase_quotes")
+      .insert({
+        // Authenticated users are linked to their account.
+        // Guests remain wallet-only with NULL.
+        user_id: user?.id ?? null,
 
-if (error || !quote) {
-  console.error(
-    "Purchase quote creation failed:",
-    error,
-  );
+        quote_reference: quoteReference,
+        input_mode: inputMode,
+        input_amount: inputAmount,
+        fx_rate_ngn_per_usdc: fxRate,
+        amount_ngn: amountNgn,
+        amount_usdc: amountUsdc,
+        token_price_ngn: TOKEN_PRICE_NGN,
+        token_amount: tokenAmount,
+        expires_at: expiresAt,
+        status: "ACTIVE",
+      })
+      .select(
+        `
+          id,
+          user_id,
+          quote_reference,
+          input_mode,
+          input_amount,
+          fx_rate_ngn_per_usdc,
+          amount_ngn,
+          amount_usdc,
+          token_price_ngn,
+          token_amount,
+          expires_at,
+          status
+        `,
+      )
+      .single();
 
-  return NextResponse.json(
-    {
-      error:
-        error?.message ||
-        "Unable to create purchase quote.",
-      details: error?.details || null,
-      hint: error?.hint || null,
-      code: error?.code || null,
-    },
-    { status: 500 },
-  );
-}
+    console.log(
+      "PURCHASE QUOTE CREATED:",
+      {
+        quoteId: quote?.id ?? null,
+        userId: quote?.user_id ?? null,
+        quoteReference:
+          quote?.quote_reference ?? null,
+        tokenAmount:
+          quote?.token_amount ?? null,
+      },
+    );
 
-    /*
-     * 9. Return normalized quote.
-     */
+    // --------------------------------------------------
+    // 9. Handle quote creation failure
+    // --------------------------------------------------
+
+    if (error || !quote) {
+      console.error(
+        "Purchase quote creation failed:",
+        error,
+      );
+
+      return NextResponse.json(
+        {
+          error:
+            error?.message ||
+            "Unable to create purchase quote.",
+          details:
+            error?.details || null,
+          hint:
+            error?.hint || null,
+          code:
+            error?.code || null,
+        },
+        { status: 500 },
+      );
+    }
+
+    // --------------------------------------------------
+    // 10. Return normalized quote
+    // --------------------------------------------------
+
     return NextResponse.json({
       success: true,
 
