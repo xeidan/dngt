@@ -8,10 +8,13 @@ import {
   ArrowRight,
   ArrowUpRight,
   Check,
+  ChevronRight,
+  CircleCheck,
+  Copy,
+  ExternalLink,
   LockKeyhole,
   ShieldCheck,
-  Wallet,
-  Clock3,
+  X,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -55,6 +58,13 @@ type Purchase = {
   token_status: string;
   transaction_reference: string | null;
   created_at: string;
+  wallet_address: string | null;
+  quote_id: string | null;
+  payment_id: string | null;
+  dngt_settlement_status: string;
+  dngt_settlement_tx_hash: string | null;
+  dngt_settlement_attempts: number;
+  dngt_settled_at: string | null;
 };
 
 type UserWallet = {
@@ -93,10 +103,52 @@ function formatNumber(value: number | string) {
   });
 }
 
-function shortenAddress(address: string) {
-  if (!address) return "";
+function shortenAddress(address: string | null | undefined) {
+  if (!address) return "—";
   if (address.length <= 12) return address;
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function formatDate(value: string | null | undefined) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatDateTime(value: string | null | undefined) {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short",
+  });
+}
+
+function settlementLabel(status: string) {
+  if (status === "CONFIRMED") return "SETTLED";
+  if (status === "SUBMITTING") return "PROCESSING";
+  if (status === "FAILED") return "FAILED";
+  return "PENDING";
+}
+
+function settlementTone(status: string) {
+  if (status === "CONFIRMED") return "confirmed";
+  if (status === "FAILED") return "failed";
+  return "pending";
+}
+
+function explorerUrl(txHash: string) {
+  const chain = process.env.NEXT_PUBLIC_DNGT_CHAIN;
+  return chain === "base"
+    ? `https://basescan.org/tx/${txHash}`
+    : `https://sepolia.basescan.org/tx/${txHash}`;
 }
 
 /* ================================================================
@@ -116,6 +168,8 @@ export default function DashboardPage() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [wallets, setWallets] = useState<UserWallet[]>([]);
+  const [selectedTransaction, setSelectedTransaction] =
+    useState<Purchase | null>(null);
 
   /* ==============================================================
      LOAD USER DATA
@@ -169,7 +223,7 @@ export default function DashboardPage() {
         supabase
           .from("purchases")
           .select(
-            "id, purchase_reference, amount_ngn, token_price_ngn, token_amount, payment_method, payment_status, token_status, transaction_reference, created_at",
+            "id, purchase_reference, amount_ngn, token_price_ngn, token_amount, payment_method, payment_status, token_status, transaction_reference, created_at, wallet_address, quote_id, payment_id, dngt_settlement_status, dngt_settlement_tx_hash, dngt_settlement_attempts, dngt_settled_at",
           )
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
@@ -246,52 +300,6 @@ export default function DashboardPage() {
         : "NO TOKENS YET";
 
   const walletAddress = primaryWallet?.address || "";
-
-  const activity = [
-  ...purchases.map((purchase) => ({
-    key: `purchase-${purchase.id}`,
-    icon: <Check size={14} />,
-    title: "$DNGT PURCHASE",
-    detail: `${purchase.payment_status === "CONFIRMED" ? "Payment confirmed" : `Payment ${purchase.payment_status.toLowerCase()}`} · ${new Date(
-      purchase.created_at,
-    ).toLocaleDateString("en-NG", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    })}`,
-    value: `+${formatNumber(purchase.token_amount)} $DNGT`,
-  })),
-
-  ...(primaryWallet
-    ? [
-        {
-          key: `wallet-${primaryWallet.id}`,
-          icon: <Wallet size={14} />,
-          title: "WALLET CONNECTED",
-          detail: `${primaryWallet.network} network · ${new Date(
-            primaryWallet.created_at,
-          ).toLocaleDateString("en-NG", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          })}`,
-          value: shortenAddress(primaryWallet.address),
-        },
-      ]
-    : []),
-
-  ...(balance && lockedTokens > 0
-    ? [
-        {
-          key: "locked",
-          icon: <LockKeyhole size={14} />,
-          title: "TOKENS LOCKED",
-          detail: "Transferability opens October 13",
-          value: "LOCKED",
-        },
-      ]
-    : []),
-];
 
   async function copyWallet() {
     if (!walletAddress) return;
@@ -467,64 +475,103 @@ export default function DashboardPage() {
         </section>
 
         {/* ========================================================
-            ACTIVITY
+            TRANSACTIONS
         ======================================================== */}
 
-<section className="overflow-hidden border border-[#003B73]/10 bg-white">
-  <div className="flex items-center justify-between gap-6 border-b border-[#003B73]/10 px-6 py-5 md:px-8">
-    <div>
-      <div className="text-[8px] font-black uppercase tracking-[0.2em] text-[#003B73]/40">
-        Account activity
-      </div>
+        <section className="overflow-hidden border border-[#003B73]/10 bg-white">
+          <div className="flex items-end justify-between gap-6 border-b border-[#003B73]/10 px-6 py-5 md:px-8">
+            <div>
+              <div className="text-[8px] font-black uppercase tracking-[0.2em] text-[#003B73]/40">
+                Purchase history
+              </div>
+              <h2 className="mt-1.5 text-xl font-black uppercase tracking-[-0.04em] text-[#003B73]">
+                Transactions
+              </h2>
+            </div>
+            <div className="hidden text-right sm:block">
+              <div className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/30">
+                {purchases.length} RECENT
+              </div>
+              <div className="mt-1 text-[9px] font-bold text-[#071A2F]/40">
+                Select a transaction for details
+              </div>
+            </div>
+          </div>
 
-      <h2 className="mt-1.5 text-xl font-black uppercase tracking-[-0.04em] text-[#003B73]">
-        Recent activity
-      </h2>
-    </div>
+          {loading ? (
+            <div className="flex min-h-[210px] items-center justify-center px-6 py-12">
+              <div className="text-[9px] font-black uppercase tracking-[0.16em] text-[#003B73]/30">
+                Loading transactions...
+              </div>
+            </div>
+          ) : purchases.length ? (
+            <div className="divide-y divide-[#003B73]/10">
+              {purchases.map((purchase) => (
+                <TransactionRow
+                  key={purchase.id}
+                  purchase={purchase}
+                  onClick={() => setSelectedTransaction(purchase)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="flex min-h-[210px] flex-col items-center justify-center px-6 py-12 text-center">
+              <div className="flex h-11 w-11 items-center justify-center border border-[#003B73]/10 bg-[#F4F4F0] text-[#003B73]/40">
+                <Check size={16} />
+              </div>
+              <div className="mt-4 text-[9px] font-black uppercase tracking-[0.16em] text-[#003B73]">
+                No transactions yet
+              </div>
+              <p className="mt-2 max-w-sm text-[10px] leading-5 text-[#071A2F]/40">
+                Your completed and pending $DNGT purchases will appear here.
+              </p>
+              <Link
+                href="/application"
+                className="mt-5 flex h-10 items-center gap-2 bg-[#003B73] px-5 text-[8px] font-black tracking-[0.14em] text-white transition hover:bg-[#0057A8]"
+              >
+                BUY $DNGT
+                <ArrowRight size={12} />
+              </Link>
+            </div>
+          )}
+        </section>
 
-    <Link
-      href="/dashboard/activity"
-      className="shrink-0 text-[8px] font-black uppercase tracking-[0.16em] text-[#003B73] transition-opacity hover:opacity-60"
-    >
-      View all
-    </Link>
-  </div>
+        {/* ========================================================
+            WALLET
+        ======================================================== */}
 
-  <div className="max-h-[520px] overflow-y-auto divide-y divide-[#003B73]/10">
-    {loading ? (
-      <div className="flex min-h-[180px] items-center justify-center px-6 py-10 md:px-8">
-        <div className="text-[9px] font-black uppercase tracking-[0.16em] text-[#003B73]/30">
-          Loading activity...
-        </div>
-      </div>
-    ) : activity.length ? (
-      activity.map((item) => (
-        <ActivityRow
-          key={item.key}
-          icon={item.icon}
-          title={item.title}
-          detail={item.detail}
-          value={item.value}
-        />
-      ))
-    ) : (
-      <div className="flex min-h-[180px] flex-col items-center justify-center px-6 py-12 text-center md:px-8">
-        <div className="flex h-10 w-10 items-center justify-center border border-[#003B73]/10 bg-[#F4F4F0] text-[#003B73]/40">
-          <Clock3 size={15} />
-        </div>
-
-        <div className="mt-4 text-[9px] font-black uppercase tracking-[0.16em] text-[#003B73]">
-          No activity yet
-        </div>
-
-        <p className="mt-2 max-w-xs text-[10px] leading-5 text-[#071A2F]/40">
-          Your purchases, wallet connections and token activity will appear
-          here.
-        </p>
-      </div>
-    )}
-  </div>
-</section>
+        {primaryWallet && (
+          <section className="mt-5 border border-[#003B73]/10 bg-white px-6 py-5 md:px-8">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <div className="text-[8px] font-black uppercase tracking-[0.2em] text-[#003B73]/35">
+                  Connected wallet
+                </div>
+                <div className="mt-2 flex items-center gap-3">
+                  <div className="flex h-9 w-9 items-center justify-center bg-[#F4F4F0] text-[#003B73]">
+                    <WalletIcon />
+                  </div>
+                  <div>
+                    <div className="font-mono text-[10px] font-bold text-[#003B73]">
+                      {shortenAddress(primaryWallet.address)}
+                    </div>
+                    <div className="mt-1 text-[8px] font-black uppercase tracking-[0.12em] text-[#071A2F]/30">
+                      {primaryWallet.network} · PRIMARY
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={copyWallet}
+                className="flex h-10 items-center justify-center gap-2 border border-[#003B73]/15 px-4 text-[8px] font-black tracking-[0.14em] text-[#003B73] transition hover:border-[#003B73] hover:bg-[#003B73] hover:text-white"
+              >
+                <Copy size={12} />
+                {copied ? "COPIED" : "COPY ADDRESS"}
+              </button>
+            </div>
+          </section>
+        )}
 
         {/* ========================================================
             DISCLAIMER
@@ -555,6 +602,13 @@ export default function DashboardPage() {
           </div>
         </section>
       </div>
+
+      {selectedTransaction && (
+        <TransactionModal
+          purchase={selectedTransaction}
+          onClose={() => setSelectedTransaction(null)}
+        />
+      )}
 
       {/* ==========================================================
           FOOTER
@@ -611,37 +665,432 @@ function DarkStat({
   );
 }
 
-function ActivityRow({
-  icon,
-  title,
-  detail,
-  value,
+
+function WalletIcon() {
+  return <ShieldCheck size={15} />;
+}
+
+function TransactionRow({
+  purchase,
+  onClick,
 }: {
-  icon: ReactNode;
-  title: string;
-  detail: string;
-  value: string;
+  purchase: Purchase;
+  onClick: () => void;
 }) {
+  const tone = settlementTone(purchase.dngt_settlement_status);
+
   return (
-    <div className="flex items-center justify-between gap-4 px-6 py-4 md:px-8 md:py-5">
-      <div className="flex min-w-0 items-center gap-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#F4F4F0] text-[#003B73]">
-          {icon}
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-full items-center gap-4 px-6 py-5 text-left transition hover:bg-[#F4F4F0] md:px-8"
+    >
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center bg-[#F4F4F0] text-[#003B73] group-hover:bg-white">
+        {tone === "confirmed" ? (
+          <Check size={15} />
+        ) : tone === "failed" ? (
+          <X size={15} />
+        ) : (
+          <LockKeyhole size={15} />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="truncate text-[9px] font-black tracking-[0.12em] text-[#003B73]">
+            {purchase.purchase_reference}
+          </span>
+          <span
+            className={`border px-2 py-1 text-[6px] font-black uppercase tracking-[0.12em] ${
+              tone === "confirmed"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                : tone === "failed"
+                  ? "border-red-200 bg-red-50 text-red-700"
+                  : "border-amber-200 bg-amber-50 text-amber-700"
+            }`}
+          >
+            {settlementLabel(purchase.dngt_settlement_status)}
+          </span>
         </div>
-
-        <div className="min-w-0">
-          <div className="text-[8px] font-black tracking-[0.14em] text-[#003B73]">
-            {title}
-          </div>
-
-          <div className="mt-1 truncate text-[9px] text-[#071A2F]/35">
-            {detail}
-          </div>
+        <div className="mt-1 text-[8px] text-[#071A2F]/35">
+          {formatDate(purchase.created_at)} ·{" "}
+          {purchase.payment_method || "USDC"} payment
         </div>
       </div>
 
-      <div className="shrink-0 text-right text-[8px] font-black text-[#003B73] sm:text-[9px]">
+      <div className="shrink-0 text-right">
+        <div className="text-[10px] font-black text-[#003B73]">
+          +{formatNumber(purchase.token_amount)} DNGT
+        </div>
+        <div className="mt-1 text-[8px] text-[#071A2F]/35">
+          {formatNaira(purchase.amount_ngn)}
+        </div>
+      </div>
+
+      <ChevronRight
+        size={15}
+        className="shrink-0 text-[#003B73]/25 transition-transform group-hover:translate-x-0.5"
+      />
+    </button>
+  );
+}
+
+function TransactionModal({
+  purchase,
+  onClose,
+}: {
+  purchase: Purchase;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState<string | null>(null);
+  const settlementConfirmed = purchase.dngt_settlement_status === "CONFIRMED";
+  const paymentConfirmed = purchase.payment_status === "CONFIRMED";
+  const tokenLocked = purchase.token_status === "LOCKED";
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+
+    window.addEventListener("keydown", onKey);
+
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  async function copyValue(label: string, value: string | null) {
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+      window.setTimeout(() => setCopied(null), 1400);
+    } catch {
+      setCopied(null);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#001B35]/60 p-0 backdrop-blur-sm sm:items-center sm:p-5"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="transaction-modal-title"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <div className="max-h-[92vh] w-full max-w-[650px] overflow-y-auto bg-white shadow-2xl sm:max-h-[88vh]">
+        <div className="sticky top-0 z-10 border-b border-[#003B73]/10 bg-white px-6 py-5 md:px-8">
+          <div className="flex items-start justify-between gap-5">
+            <div>
+              <div className="text-[7px] font-black uppercase tracking-[0.2em] text-[#003B73]/35">
+                Transaction details
+              </div>
+              <h2
+                id="transaction-modal-title"
+                className="mt-2 break-all text-lg font-black tracking-[-0.04em] text-[#003B73]"
+              >
+                {purchase.purchase_reference}
+              </h2>
+              <div className="mt-1 text-[8px] text-[#071A2F]/35">
+                {formatDateTime(purchase.created_at)}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close transaction"
+              className="flex h-9 w-9 shrink-0 items-center justify-center border border-[#003B73]/10 text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </div>
+
+        <div className="px-6 py-6 md:px-8 md:py-8">
+          <div className="grid grid-cols-2 gap-px border border-[#003B73]/10 bg-[#003B73]/10 sm:grid-cols-3">
+            <ModalStat
+              label="DNGT RECEIVED"
+              value={`+${formatNumber(purchase.token_amount)}`}
+              suffix="DNGT"
+            />
+            <ModalStat
+              label="PURCHASE VALUE"
+              value={formatNaira(purchase.amount_ngn)}
+            />
+            <ModalStat
+              label="TOKEN PRICE"
+              value={formatNaira(purchase.token_price_ngn || TOKEN_PRICE)}
+            />
+          </div>
+
+          <div className="mt-7">
+            <ModalHeading>Transaction status</ModalHeading>
+            <div className="mt-4 border border-[#003B73]/10">
+              <StatusStep
+                completed={paymentConfirmed}
+                title="Payment confirmed"
+                detail={
+                  paymentConfirmed
+                    ? "Your USDC payment was verified."
+                    : `Payment ${purchase.payment_status.toLowerCase()}.`
+                }
+              />
+              <StatusStep
+                completed={settlementConfirmed}
+                pending={
+                  !settlementConfirmed &&
+                  purchase.dngt_settlement_status !== "FAILED"
+                }
+                failed={purchase.dngt_settlement_status === "FAILED"}
+                title={
+                  settlementConfirmed
+                    ? "DNGT settled"
+                    : purchase.dngt_settlement_status === "FAILED"
+                      ? "DNGT settlement failed"
+                      : "DNGT settlement"
+                }
+                detail={
+                  settlementConfirmed
+                    ? `Settlement confirmed after ${purchase.dngt_settlement_attempts} attempt${purchase.dngt_settlement_attempts === 1 ? "" : "s"}.`
+                    : purchase.dngt_settlement_status === "FAILED"
+                      ? "The settlement requires attention."
+                      : "Your token settlement is being processed."
+                }
+              />
+              <StatusStep
+                completed={tokenLocked || settlementConfirmed}
+                title={tokenLocked || settlementConfirmed ? "Tokens locked" : "Token status"}
+                detail={
+                  tokenLocked || settlementConfirmed
+                    ? "DNGT remains non-transferable until October 13."
+                    : purchase.token_status
+                }
+                last
+              />
+            </div>
+          </div>
+
+          <div className="mt-7">
+            <ModalHeading>Purchase</ModalHeading>
+            <div className="mt-4 border border-[#003B73]/10">
+              <DetailRow label="Reference" value={purchase.purchase_reference} mono />
+              <DetailRow label="Payment method" value={purchase.payment_method || "USDC"} />
+              <DetailRow label="Amount" value={formatNaira(purchase.amount_ngn)} />
+              <DetailRow label="Tokens" value={`${formatNumber(purchase.token_amount)} DNGT`} />
+              <DetailRow label="Price per DNGT" value={formatNaira(purchase.token_price_ngn || TOKEN_PRICE)} />
+            </div>
+          </div>
+
+          <div className="mt-7">
+            <ModalHeading>Wallet</ModalHeading>
+            <div className="mt-4 border border-[#003B73]/10">
+              <DetailRow
+                label="Wallet address"
+                value={shortenAddress(purchase.wallet_address)}
+                mono
+                copyValue={purchase.wallet_address}
+                copyLabel="wallet"
+                copied={copied === "wallet"}
+                onCopy={copyValue}
+              />
+              <DetailRow
+                label="Network"
+                value={process.env.NEXT_PUBLIC_DNGT_CHAIN === "base" ? "Base" : "Base Sepolia"}
+              />
+            </div>
+          </div>
+
+          <div className="mt-7">
+            <ModalHeading>Settlement</ModalHeading>
+            <div className="mt-4 border border-[#003B73]/10">
+              <DetailRow label="Status" value={settlementLabel(purchase.dngt_settlement_status)} />
+              <DetailRow label="Attempts" value={String(purchase.dngt_settlement_attempts ?? 0)} />
+              <DetailRow label="Settled" value={formatDateTime(purchase.dngt_settled_at)} />
+              <DetailRow
+                label="Settlement transaction"
+                value={shortenAddress(purchase.dngt_settlement_tx_hash)}
+                mono
+                copyValue={purchase.dngt_settlement_tx_hash}
+                copyLabel="settlement"
+                copied={copied === "settlement"}
+                onCopy={copyValue}
+                action={
+                  purchase.dngt_settlement_tx_hash ? (
+                    <a
+                      href={explorerUrl(purchase.dngt_settlement_tx_hash)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex h-7 items-center gap-1 border border-[#003B73]/10 px-2 text-[7px] font-black tracking-[0.1em] text-[#003B73] transition hover:bg-[#003B73] hover:text-white"
+                    >
+                      VIEW <ExternalLink size={10} />
+                    </a>
+                  ) : undefined
+                }
+              />
+            </div>
+          </div>
+
+          <div className="mt-7 border border-[#003B73]/10 bg-[#F4F4F0] p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-[#003B73] text-[#F5E900]">
+                <LockKeyhole size={14} />
+              </div>
+              <div>
+                <div className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]">
+                  Token lock
+                </div>
+                <p className="mt-1.5 text-[9px] leading-5 text-[#071A2F]/45">
+                  Your DNGT from this transaction is locked until{" "}
+                  <span className="font-black text-[#003B73]">October 13, 2026</span>.
+                  Transfers will become available when the lock period ends.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="mt-6 flex h-11 w-full items-center justify-center bg-[#003B73] text-[8px] font-black tracking-[0.16em] text-white transition hover:bg-[#0057A8]"
+          >
+            CLOSE
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ModalHeading({ children }: { children: string }) {
+  return (
+    <div className="text-[8px] font-black uppercase tracking-[0.18em] text-[#003B73]/40">
+      {children}
+    </div>
+  );
+}
+
+function ModalStat({
+  label,
+  value,
+  suffix,
+}: {
+  label: string;
+  value: string;
+  suffix?: string;
+}) {
+  return (
+    <div className="bg-white px-4 py-4">
+      <div className="text-[6px] font-black tracking-[0.14em] text-[#003B73]/35">
+        {label}
+      </div>
+      <div className="mt-2 text-[12px] font-black tracking-[-0.02em] text-[#003B73]">
         {value}
+        {suffix && (
+          <span className="ml-1 text-[7px] tracking-[0.12em] text-[#003B73]/40">
+            {suffix}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DetailRow({
+  label,
+  value,
+  mono = false,
+  copyValue,
+  copyLabel,
+  copied = false,
+  onCopy,
+  action,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  copyValue?: string | null;
+  copyLabel?: string;
+  copied?: boolean;
+  onCopy?: (label: string, value: string | null) => void;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[54px] items-center justify-between gap-5 border-b border-[#003B73]/10 px-4 last:border-b-0 md:px-5">
+      <div className="shrink-0 text-[7px] font-black uppercase tracking-[0.13em] text-[#003B73]/35">
+        {label}
+      </div>
+      <div className="flex min-w-0 items-center justify-end gap-2">
+        <div className={`truncate text-right text-[9px] font-bold text-[#003B73] ${mono ? "font-mono" : ""}`}>
+          {value}
+        </div>
+        {copyValue && onCopy && copyLabel && (
+          <button
+            type="button"
+            onClick={() => onCopy(copyLabel, copyValue)}
+            className="flex h-7 w-7 shrink-0 items-center justify-center border border-[#003B73]/10 text-[#003B73]/50 transition hover:border-[#003B73] hover:bg-[#003B73] hover:text-white"
+            aria-label={`Copy ${label}`}
+          >
+            {copied ? <CircleCheck size={11} /> : <Copy size={11} />}
+          </button>
+        )}
+        {action}
+      </div>
+    </div>
+  );
+}
+
+function StatusStep({
+  completed = false,
+  pending = false,
+  failed = false,
+  title,
+  detail,
+  last = false,
+}: {
+  completed?: boolean;
+  pending?: boolean;
+  failed?: boolean;
+  title: string;
+  detail: string;
+  last?: boolean;
+}) {
+  return (
+    <div className={`flex gap-4 px-5 py-4 ${last ? "" : "border-b border-[#003B73]/10"}`}>
+      <div className="relative flex w-5 shrink-0 justify-center">
+        <div
+          className={`z-[1] flex h-5 w-5 items-center justify-center border ${
+            failed
+              ? "border-red-200 bg-red-50 text-red-600"
+              : completed
+                ? "border-[#003B73] bg-[#003B73] text-[#F5E900]"
+                : pending
+                  ? "border-amber-200 bg-amber-50 text-amber-600"
+                  : "border-[#003B73]/15 bg-white text-[#003B73]/20"
+          }`}
+        >
+          {failed ? (
+            <X size={10} />
+          ) : completed ? (
+            <Check size={10} />
+          ) : (
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+          )}
+        </div>
+      </div>
+      <div className="min-w-0">
+        <div className="text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]">
+          {title}
+        </div>
+        <div className="mt-1 text-[9px] leading-4 text-[#071A2F]/40">
+          {detail}
+        </div>
       </div>
     </div>
   );

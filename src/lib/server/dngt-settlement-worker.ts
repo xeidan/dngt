@@ -1,4 +1,5 @@
-import "server-only";
+
+import "dotenv/config";
 
 import { createHash, randomUUID } from "crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -653,4 +654,15 @@ async function markSettlementFailed(
   console.error(
     `[DNGT settlement] Purchase ${purchaseId} failed: ${failureReason}`,
   );
+}
+if (import.meta.url === `file://${process.argv[1]}`) {
+  processDngtSettlementQueue()
+    .then((result) => {
+      console.log("[DNGT settlement] Worker result:", result);
+      process.exit(0);
+    })
+    .catch((error) => {
+      console.error("[DNGT settlement] Worker failed:", error);
+      process.exit(1);
+    });
 }
