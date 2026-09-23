@@ -61,48 +61,133 @@ export async function proxy(request: NextRequest) {
     },
   );
 
+  const pathname = request.nextUrl.pathname;
+
+  /*
+   * ============================================================
+   * REFERRAL LINKS
+   * ============================================================
+   *
+   * Public:
+   *
+   * /@xeidan
+   *
+   * Becomes:
+   *
+   * /signup?ref=xeidan
+   */
+
+  if (
+    pathname.startsWith("/@") &&
+    pathname.length > 2 &&
+    !pathname.slice(2).includes("/")
+  ) {
+    const username = pathname
+      .slice(2)
+      .trim()
+      .toLowerCase();
+
+    if (
+      username &&
+      /^[a-z][a-z0-9_]{2,19}$/.test(username)
+    ) {
+      const { data: referralUsername } =
+        await supabase.rpc(
+          "get_referral_username",
+          {
+            p_username: username,
+          },
+        );
+
+      if (referralUsername) {
+        const signupUrl =
+          request.nextUrl.clone();
+
+        signupUrl.pathname = "/signup";
+        signupUrl.search = "";
+
+        signupUrl.searchParams.set(
+          "ref",
+          referralUsername,
+        );
+
+        return NextResponse.redirect(
+          signupUrl,
+        );
+      }
+    }
+
+    return new NextResponse(
+      "Referral username not found",
+      {
+        status: 404,
+      },
+    );
+  }
+
+  /*
+   * ============================================================
+   * AUTHENTICATION
+   * ============================================================
+   */
+
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-
   /*
+   * ============================================================
    * ADMIN LOGIN
+   * ============================================================
    *
-   * This route must remain publicly accessible.
+   * This route remains publicly accessible.
    */
+
   if (pathname === ADMIN_LOGIN_ROUTE) {
     return response;
   }
 
   /*
+   * ============================================================
    * ADMIN AREA
+   * ============================================================
    *
    * Authentication is required before entering
    * any /admin route.
    *
-   * The admin role itself is checked server-side
+   * The admin role is checked server-side
    * by the admin layout.
    */
-  if (isAdminRoute(pathname) && !user) {
-    const loginUrl = request.nextUrl.clone();
 
-    loginUrl.pathname = ADMIN_LOGIN_ROUTE;
+  if (isAdminRoute(pathname) && !user) {
+    const loginUrl =
+      request.nextUrl.clone();
+
+    loginUrl.pathname =
+      ADMIN_LOGIN_ROUTE;
 
     loginUrl.searchParams.set(
       "next",
       pathname + request.nextUrl.search,
     );
 
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.redirect(
+      loginUrl,
+    );
   }
 
   /*
+   * ============================================================
    * NORMAL APPLICATION PROTECTED ROUTES
+   * ============================================================
    */
-  if (isProtectedRoute(pathname) && !user) {
-    const loginUrl = request.nextUrl.clone();
+
+  if (
+    isProtectedRoute(pathname) &&
+    !user
+  ) {
+    const loginUrl =
+      request.nextUrl.clone();
 
     loginUrl.pathname = "/login";
 
@@ -111,7 +196,9 @@ export async function proxy(request: NextRequest) {
       pathname + request.nextUrl.search,
     );
 
-    return NextResponse.redirect(loginUrl);
+    return NextResponse.redirect(
+      loginUrl,
+    );
   }
 
   return response;

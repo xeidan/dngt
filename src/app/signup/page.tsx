@@ -19,6 +19,7 @@ import {
   EyeOff,
   Loader2,
   Sparkles,
+  Wallet,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
@@ -30,6 +31,7 @@ export default function SignupPage() {
     () => createClient(),
     [],
   );
+
 
   const [showPassword, setShowPassword] =
     useState(false);
@@ -46,7 +48,7 @@ export default function SignupPage() {
   const [error, setError] =
     useState("");
 
-  const [referralCode, setReferralCode] =
+  const [referralUsername, setReferralUsername] =
     useState("");
 
   const [nextPath, setNextPath] =
@@ -60,9 +62,16 @@ export default function SignupPage() {
    * Supported:
    *
    * /signup
-   * /signup?ref=ABC12345
    * /signup?next=/tokenomics
-   * /signup?ref=ABC12345&next=/dashboard/airdrop
+   * /signup?ref=daniel
+   *
+   * Public referral URLs will eventually use:
+   *
+   * /@daniel
+   *
+   * which will redirect here with:
+   *
+   * /signup?ref=daniel
    */
 
   useEffect(() => {
@@ -86,13 +95,12 @@ export default function SignupPage() {
       params.get("ref");
 
     if (ref) {
-      setReferralCode(
-        ref
-          .trim()
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, "")
-          .slice(0, 8),
-      );
+      const cleanRef = ref
+        .trim()
+        .replace(/^@/, "")
+        .toLowerCase();
+
+      setReferralUsername(cleanRef);
     }
   }, []);
 
@@ -100,9 +108,6 @@ export default function SignupPage() {
    * ============================================================
    * EXISTING SESSION
    * ============================================================
-   *
-   * A user who already has an account should not create
-   * another account.
    */
 
   useEffect(() => {
@@ -152,8 +157,8 @@ export default function SignupPage() {
       event.currentTarget,
     );
 
-    const fullName = String(
-      form.get("fullName") || "",
+    const username = String(
+      form.get("username") || "",
     ).trim();
 
     const email = String(
@@ -170,17 +175,17 @@ export default function SignupPage() {
       form.get("confirmPassword") || "",
     );
 
-    const cleanReferralCode =
-      referralCode
-        .trim()
-        .toUpperCase();
+    const normalizedUsername =
+      username.toLowerCase();
 
     /*
+     * ==========================================================
      * BASIC VALIDATION
+     * ==========================================================
      */
 
     if (
-      !fullName ||
+      !username ||
       !email ||
       !password ||
       !confirmPassword
@@ -191,6 +196,27 @@ export default function SignupPage() {
       setLoading(false);
       return;
     }
+
+    /*
+     * USERNAME
+     */
+
+    if (
+      !/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(
+        username,
+      )
+    ) {
+      setError(
+        "USERNAME MUST BE 3-20 CHARACTERS, START WITH A LETTER, AND USE ONLY LETTERS, NUMBERS OR UNDERSCORES.",
+      );
+      setLoading(false);
+      return;
+    }
+
+
+    /*
+     * PASSWORD
+     */
 
     if (password.length < 8) {
       setError(
@@ -208,22 +234,43 @@ export default function SignupPage() {
       return;
     }
 
+    /*
+     * ==========================================================
+     * USERNAME AVAILABILITY
+     * ==========================================================
+     *
+     * This is only a UX check.
+     *
+     * The unique database index remains the final protection
+     * against two users attempting to claim the same username
+     * simultaneously.
+     */
+
+    const {
+      data: usernameAvailable,
+      error: usernameCheckError,
+    } = await supabase.rpc(
+      "is_username_available",
+      {
+        input: normalizedUsername,
+      },
+    );
+
     if (
-      cleanReferralCode &&
-      cleanReferralCode.length !== 8
+      usernameCheckError ||
+      usernameAvailable !== true
     ) {
       setError(
-        "INVALID REFERRAL CODE.",
+        "THAT USERNAME IS NOT AVAILABLE.",
       );
       setLoading(false);
       return;
     }
 
     /*
+     * ==========================================================
      * EMAIL VERIFICATION CALLBACK
-     *
-     * Preserve the original destination through
-     * the verification email.
+     * ==========================================================
      */
 
     const callbackUrl =
@@ -238,25 +285,45 @@ export default function SignupPage() {
     );
 
     try {
-      const {
-        data,
-        error: signupError,
-      } =
+      /*
+        * ========================================================
+        * CREATE SUPABASE ACCOUNT
+        * ========================================================
+        *
+        * The database trigger handle_new_user()
+        * consumes:
+        *
+        * username
+        * referral_username
+        *
+        * and creates:
+        *
+        * profile
+        * token balance
+        *
+        * Wallet connection happens separately after signup.
+        */
+
+      const { data, error: signupError } =
         await supabase.auth.signUp({
           email,
           password,
 
           options: {
             data: {
-              full_name: fullName,
-              referral_code:
-                cleanReferralCode || null,
+              username,
+              referral_username: referralUsername || null,
             },
 
-            emailRedirectTo:
-              callbackUrl.toString(),
+            emailRedirectTo: callbackUrl.toString(),
           },
         });
+
+      /*
+       * ========================================================
+       * SIGNUP ERROR
+       * ========================================================
+       */
 
       if (signupError) {
         const message =
@@ -276,6 +343,33 @@ export default function SignupPage() {
           setError(
             "AN ACCOUNT WITH THIS EMAIL ALREADY EXISTS. TRY LOGGING IN.",
           );
+        } else if (
+          message.includes(
+            "username is already taken",
+          )
+        ) {
+          setError(
+            "THAT USERNAME IS ALREADY TAKEN.",
+          );
+        } else if (
+          message.includes(
+            "username is reserved",
+          )
+        ) {
+          setError(
+            "THAT USERNAME IS RESERVED.",
+          );
+        } else if (
+          message.includes(
+            "wallet",
+          ) &&
+          message.includes(
+            "already",
+          )
+        ) {
+          setError(
+            "THIS WALLET IS ALREADY CONNECTED TO AN ACCOUNT.",
+          );
         } else {
           setError(
             signupError.message.toUpperCase(),
@@ -287,10 +381,9 @@ export default function SignupPage() {
       }
 
       /*
+       * ========================================================
        * EMAIL CONFIRMATION ENABLED
-       *
-       * Supabase normally returns a user without
-       * a session. The user must verify their email.
+       * ========================================================
        */
 
       if (
@@ -318,10 +411,9 @@ export default function SignupPage() {
       }
 
       /*
+       * ========================================================
        * EMAIL CONFIRMATION DISABLED
-       *
-       * If Supabase immediately creates a session,
-       * send the user directly to their destination.
+       * ========================================================
        */
 
       if (
@@ -337,7 +429,12 @@ export default function SignupPage() {
       );
 
       setLoading(false);
-    } catch {
+    } catch (signupException) {
+      console.error(
+        "DNGT SIGNUP ERROR:",
+        signupException,
+      );
+
       setError(
         "SOMETHING WENT WRONG. PLEASE TRY AGAIN.",
       );
@@ -385,9 +482,9 @@ export default function SignupPage() {
   return (
     <main className="min-h-screen overflow-hidden bg-[#F4F4F0] text-[#071A2F]">
 
-      {/* ==========================================================
+      {/* ========================================================
           AUTH NAVIGATION
-      ========================================================== */}
+      ======================================================== */}
 
       <header className="sticky top-0 z-50 border-b border-[#003B73]/10 bg-white/95 backdrop-blur-xl">
 
@@ -424,9 +521,9 @@ export default function SignupPage() {
       </header>
 
 
-      {/* ==========================================================
+      {/* ========================================================
           SIGNUP EXPERIENCE
-      ========================================================== */}
+      ======================================================== */}
 
       <section className="relative min-h-[calc(100vh-76px)] overflow-hidden">
 
@@ -452,9 +549,9 @@ export default function SignupPage() {
 
         <div className="relative mx-auto grid min-h-[calc(100vh-76px)] w-full max-w-[1280px] items-center gap-12 px-5 py-12 md:grid-cols-[1fr_480px] md:px-8 md:py-16 lg:gap-20">
 
-          {/* ========================================================
+          {/* ======================================================
               LEFT
-          ======================================================== */}
+          ====================================================== */}
 
           <div className="relative">
 
@@ -473,6 +570,7 @@ export default function SignupPage() {
               <br />
 
               GO
+
               <span className="text-[#F5E900]">
                 .
               </span>
@@ -481,9 +579,8 @@ export default function SignupPage() {
 
 
             <p className="mt-8 max-w-md text-sm leading-7 text-[#071A2F]/55 md:text-base">
-              Create your DNGT account. Then
-              choose how much $DNGT you want to buy
-              and where we should send it.
+              Create your DNGT identity, connect
+              your wallet and join the community.
             </p>
 
 
@@ -496,7 +593,7 @@ export default function SignupPage() {
                 </div>
 
                 <div className="mt-1 text-sm font-black tracking-[-0.02em] text-[#003B73]">
-                  BUY. GET $DNGT. WAIT.
+                  JOIN. CONNECT. BUILD.
                 </div>
 
               </div>
@@ -516,8 +613,8 @@ export default function SignupPage() {
               </p>
 
               <p className="mt-1 max-w-sm text-xs leading-5 text-[#071A2F]/40">
-                Your account keeps your application,
-                wallet and DNGT activity together.
+                Your username, wallet and DNGT
+                activity stay connected to one account.
               </p>
 
             </div>
@@ -525,9 +622,9 @@ export default function SignupPage() {
           </div>
 
 
-          {/* ========================================================
+          {/* ======================================================
               SIGNUP CARD
-          ======================================================== */}
+          ====================================================== */}
 
           <div className="relative">
 
@@ -555,7 +652,7 @@ export default function SignupPage() {
                 </h2>
 
                 <p className="mt-2 text-xs leading-5 text-[#071A2F]/45">
-                  Create your account to get started.
+                  Choose your username and connect your wallet.
                 </p>
 
               </div>
@@ -568,26 +665,42 @@ export default function SignupPage() {
                 className="space-y-5"
               >
 
-                {/* FULL NAME */}
+                {/* USERNAME */}
 
                 <div>
 
                   <label
-                    htmlFor="fullName"
+                    htmlFor="username"
                     className="mb-2 block text-[8px] font-black tracking-[0.16em] text-[#003B73]/55"
                   >
-                    FULL NAME
+                    USERNAME
                   </label>
 
-                  <input
-                    id="fullName"
-                    name="fullName"
-                    type="text"
-                    autoComplete="name"
-                    placeholder="Your full name"
-                    required
-                    className="h-14 w-full border-2 border-[#003B73]/10 bg-[#F4F4F0] px-4 text-sm text-[#071A2F] outline-none transition placeholder:text-[#071A2F]/25 focus:border-[#003B73] focus:bg-white"
-                  />
+                  <div className="relative">
+
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-black text-[#003B73]/35">
+                      @
+                    </span>
+
+                    <input
+                      id="username"
+                      name="username"
+                      type="text"
+                      autoComplete="username"
+                      placeholder="yourusername"
+                      required
+                      minLength={3}
+                      maxLength={20}
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      className="h-14 w-full border-2 border-[#003B73]/10 bg-[#F4F4F0] pl-9 pr-4 text-sm text-[#071A2F] outline-none transition placeholder:text-[#071A2F]/25 focus:border-[#003B73] focus:bg-white"
+                    />
+
+                  </div>
+
+                  <p className="mt-2 text-[7px] leading-4 text-[#071A2F]/35">
+                    3–20 characters. Letters, numbers and underscores.
+                  </p>
 
                 </div>
 
@@ -618,49 +731,29 @@ export default function SignupPage() {
 
                 {/* REFERRAL */}
 
-                <div>
+                {referralUsername && (
+                  <div className="border-2 border-[#F5E900] bg-[#F5E900]/20 p-4">
 
-                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <p className="text-[8px] font-black tracking-[0.16em] text-[#003B73]/55">
+                      REFERRED BY
+                    </p>
 
-                    <label
-                      htmlFor="referralCode"
-                      className="block text-[8px] font-black tracking-[0.16em] text-[#003B73]/55"
-                    >
-                      REFERRAL CODE
-                    </label>
-
-                    <span className="text-[7px] font-black tracking-[0.12em] text-[#003B73]/30">
-                      OPTIONAL
-                    </span>
+                    <p className="mt-1 text-sm font-black text-[#003B73]">
+                      @{referralUsername}
+                    </p>
 
                   </div>
+                )}
 
-                  <input
-                    id="referralCode"
-                    name="referralCode"
-                    type="text"
-                    value={referralCode}
-                    onChange={(event) =>
-                      setReferralCode(
-                        event.target.value
-                          .toUpperCase()
-                          .replace(
-                            /[^A-Z0-9]/g,
-                            "",
-                          )
-                          .slice(0, 8),
-                      )
-                    }
-                    autoComplete="off"
-                    placeholder="ENTER CODE"
-                    maxLength={8}
-                    className="h-14 w-full border-2 border-[#003B73]/10 bg-[#F4F4F0] px-4 text-sm font-black uppercase tracking-[0.12em] text-[#071A2F] outline-none transition placeholder:font-normal placeholder:tracking-normal placeholder:text-[#071A2F]/25 focus:border-[#003B73] focus:bg-white"
-                  />
 
-                  <p className="mt-2 text-[7px] leading-4 text-[#071A2F]/35">
-                    Have a referral link? Your code will
-                    be filled in automatically.
-                  </p>
+                {/* WALLET */}
+
+                <div>
+
+                  <label className="mb-2 block text-[8px] font-black tracking-[0.16em] text-[#003B73]/55">
+                    WALLET
+                  </label>
+
 
                 </div>
 

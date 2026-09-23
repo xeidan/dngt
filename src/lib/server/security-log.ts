@@ -2,14 +2,25 @@ import "server-only";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-type SecuritySeverity =
+export type SecuritySeverity =
   | "INFO"
   | "LOW"
   | "MEDIUM"
   | "HIGH"
   | "CRITICAL";
 
-type SecurityEventInput = {
+export async function logSecurityEvent({
+  eventType,
+  severity = "INFO",
+  userId = null,
+  ipAddress = null,
+  userAgent = null,
+  path = null,
+  method = null,
+  statusCode = null,
+  success = false,
+  details = {},
+}: {
   eventType: string;
   severity?: SecuritySeverity;
   userId?: string | null;
@@ -20,38 +31,25 @@ type SecurityEventInput = {
   statusCode?: number | null;
   success?: boolean;
   details?: Record<string, unknown>;
-};
-
-export async function logSecurityEvent(
-  event: SecurityEventInput,
-) {
+}) {
   try {
     const admin = createAdminClient();
 
-    const { error } = await admin
-      .from("security_events")
-      .insert({
-        event_type: event.eventType,
-        severity: event.severity ?? "INFO",
-        user_id: event.userId ?? null,
-        ip_address: event.ipAddress ?? null,
-        user_agent: event.userAgent ?? null,
-        path: event.path ?? null,
-        method: event.method ?? null,
-        status_code: event.statusCode ?? null,
-        success: event.success ?? false,
-        details: event.details ?? {},
-      });
-
-    if (error) {
-      console.error(
-        "[SECURITY LOG] Failed to write event:",
-        error,
-      );
-    }
+    await admin.from("security_events").insert({
+      event_type: eventType,
+      severity,
+      user_id: userId,
+      ip_address: ipAddress,
+      user_agent: userAgent,
+      path,
+      method,
+      status_code: statusCode,
+      success,
+      details,
+    });
   } catch (error) {
     console.error(
-      "[SECURITY LOG] Unexpected error:",
+      "[SECURITY LOG ERROR]",
       error,
     );
   }

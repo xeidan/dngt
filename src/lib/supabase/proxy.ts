@@ -2,6 +2,21 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 export async function updateSession(request: NextRequest) {
+    const pathname = request.nextUrl.pathname;
+
+  if (
+    pathname.startsWith("/@") &&
+    pathname.length > 2 &&
+    !pathname.includes("/", 2)
+  ) {
+    const username = pathname.slice(2);
+
+    const referralUrl = request.nextUrl.clone();
+
+    referralUrl.pathname = `/referral/${username}`;
+
+    return NextResponse.rewrite(referralUrl);
+  }
   let supabaseResponse = NextResponse.next({
     request,
   });

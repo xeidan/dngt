@@ -25,7 +25,7 @@ import { createClient } from "@/lib/supabase/client";
 
 type Profile = {
   id: string;
-  full_name: string | null;
+  username: string | null;
   email: string | null;
   referral_code: string | null;
 };
@@ -201,7 +201,7 @@ export default function DashboardPage() {
       ] = await Promise.all([
         supabase
           .from("profiles")
-          .select("id, full_name, email, referral_code")
+          .select("id, username, email, referral_code")
           .eq("id", user.id)
           .maybeSingle(),
 
@@ -273,7 +273,7 @@ export default function DashboardPage() {
      DERIVED DATA
   ============================================================== */
 
-  const displayName = profile?.full_name?.trim() || "DNGT USER";
+  const displayName = profile?.username?.trim() || "DNGT USER";
 
   const totalTokens = toNumber(balance?.total_tokens);
   const lockedTokens = toNumber(balance?.locked_tokens);
