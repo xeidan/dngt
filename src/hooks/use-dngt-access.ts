@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { createClient } from "@/lib/supabase/client";
+import { dngtChain } from "@/lib/web3/config";
 
 export type DngtAccessState =
   | "loading"
@@ -14,13 +15,24 @@ export type DngtAccessState =
 export function useDngtAccess() {
   const supabase = useMemo(() => createClient(), []);
 
-  const { address, isConnected } = useAccount();
+  const {
+    address,
+    isConnected,
+    chainId,
+  } = useAccount();
 
   const [authLoading, setAuthLoading] = useState(true);
+
   const [user, setUser] = useState<{
     id: string;
     email?: string | null;
   } | null>(null);
+
+  /*
+   * ============================================================
+   * LOAD AUTHENTICATED USER
+   * ============================================================
+   */
 
   useEffect(() => {
     let mounted = true;
@@ -71,18 +83,195 @@ export function useDngtAccess() {
     };
   }, [supabase]);
 
-  const isAuthenticated = !!user;
-  const hasWallet = isConnected && !!address;
+  /*
+   * ============================================================
+   * PERSIST CONNECTED WALLET
+   * ============================================================
+   *
+   * This runs for the existing Reown/AppKit + Wagmi flow.
+   *
+   * We only persist:
+   *
+   *   authenticated user
+   *   +
+   *   connected wallet
+   *   +
+   *   correct DNGT chain
+   *
+   * One account = one wallet.
+   * One wallet = one account.
+   */
 
-  const state: DngtAccessState = authLoading
-    ? "loading"
-    : isAuthenticated && hasWallet
-      ? "ready"
-      : isAuthenticated
-        ? "account"
-        : hasWallet
-          ? "wallet"
-          : "visitor";
+  useEffect(() => {
+    if (
+      authLoading ||
+      !user ||
+      !isConnected ||
+      !address ||
+      chainId !== dngtChain.id
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function persistWallet() {
+      try {
+        const normalizedAddress =
+          address.toLowerCase();
+
+        /*
+         * --------------------------------------------------------
+         * 1. Check whether this wallet already belongs
+         *    to another account.
+         * --------------------------------------------------------
+         */
+
+        const {
+          data: existingWallet,
+          error: existingWalletError,
+        } = await supabase
+          .from("wallets")
+          .select(
+            "id, user_id, address, network, is_primary",
+          )
+          .ilike("address", normalizedAddress)
+          .maybeSingle();
+
+        if (existingWalletError) {
+          throw existingWalletError;
+        }
+
+        if (
+          existingWallet &&
+          existingWallet.user_id !== user.id
+        ) {
+          console.error(
+            "[DNGT] Wallet already belongs to another account.",
+          );
+
+          return;
+        }
+
+        /*
+         * --------------------------------------------------------
+         * 2. Check whether this account already has a wallet.
+         * --------------------------------------------------------
+         */
+
+        const {
+          data: userWallet,
+          error: userWalletError,
+        } = await supabase
+          .from("wallets")
+          .select(
+            "id, address, network, is_primary",
+          )
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (userWalletError) {
+          throw userWalletError;
+        }
+
+        /*
+         * --------------------------------------------------------
+         * 3. Already correctly connected.
+         * --------------------------------------------------------
+         */
+
+        if (userWallet) {
+          if (
+            userWallet.address.toLowerCase() ===
+            normalizedAddress
+          ) {
+            return;
+          }
+
+          /*
+           * Account already has another wallet.
+           * Do not silently replace it.
+           */
+          console.error(
+            "[DNGT] Account already has a different wallet.",
+          );
+
+          return;
+        }
+
+        /*
+         * --------------------------------------------------------
+         * 4. First wallet for this account.
+         * --------------------------------------------------------
+         */
+
+        const {
+          error: insertError,
+        } = await supabase
+          .from("wallets")
+          .insert({
+            user_id: user.id,
+            address: normalizedAddress,
+            network: "base-sepolia",
+            is_primary: true,
+          });
+
+        if (insertError) {
+          throw insertError;
+        }
+
+        if (!cancelled) {
+          console.log(
+            "[DNGT] Wallet saved:",
+            normalizedAddress,
+          );
+        }
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error(
+          "[DNGT] Failed to persist wallet:",
+          error,
+        );
+      }
+    }
+
+    persistWallet();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    address,
+    authLoading,
+    chainId,
+    isConnected,
+    supabase,
+    user,
+  ]);
+
+  /*
+   * ============================================================
+   * ACCESS STATE
+   * ============================================================
+   */
+
+  const isAuthenticated = !!user;
+
+  const hasWallet =
+    isConnected &&
+    !!address;
+
+  const state: DngtAccessState =
+    authLoading
+      ? "loading"
+      : isAuthenticated && hasWallet
+        ? "ready"
+        : isAuthenticated
+          ? "account"
+          : hasWallet
+            ? "wallet"
+            : "visitor";
 
   const shortAddress = address
     ? `${address.slice(0, 6)}...${address.slice(-4)}`
@@ -90,15 +279,21 @@ export function useDngtAccess() {
 
   return {
     user,
+
     address: address ?? null,
+
     shortAddress,
 
     isAuthenticated,
+
     hasWallet,
 
-    isReady: state === "ready",
+    isReady:
+      state === "ready",
 
     state,
-    loading: authLoading,
+
+    loading:
+      authLoading,
   };
 }

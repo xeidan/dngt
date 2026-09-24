@@ -8,6 +8,7 @@ import {
   useSwitchChain,
 } from "wagmi";
 
+import { createClient } from "@/lib/supabase/client";
 import { dngtChain } from "@/lib/web3/config";
 
 function shortenAddress(address: string) {
@@ -16,6 +17,8 @@ function shortenAddress(address: string) {
 
 export function ConnectWallet() {
   const [isMobile, setIsMobile] = useState(false);
+  const [savingWallet, setSavingWallet] = useState(false);
+  const [walletError, setWalletError] = useState("");
 
   const {
     address,
@@ -44,6 +47,173 @@ export function ConnectWallet() {
 
     setIsMobile(mobile);
   }, []);
+
+  /*
+   * Persist the connected wallet for the
+   * currently authenticated DNGT user.
+   *
+   * This runs whenever Wagmi reports a connected
+   * wallet on the correct DNGT chain.
+   */
+  useEffect(() => {
+    if (
+      !isConnected ||
+      !address ||
+      chainId !== dngtChain.id
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    async function saveWallet() {
+      setSavingWallet(true);
+      setWalletError("");
+
+      try {
+        const supabase = createClient();
+
+        const {
+          data: {
+            user,
+          },
+          error: userError,
+        } = await supabase.auth.getUser();
+
+        if (userError) {
+          throw userError;
+        }
+
+        if (!user) {
+          /*
+           * Wallet connection is allowed for visitors,
+           * but there is no account to associate it with yet.
+           */
+          return;
+        }
+
+        const normalizedAddress =
+          address.toLowerCase();
+
+        /*
+         * Check whether this wallet already belongs
+         * to another account.
+         */
+        const {
+          data: existingWallet,
+          error: existingWalletError,
+        } = await supabase
+          .from("wallets")
+          .select(
+            "id, user_id, address, network, is_primary",
+          )
+          .ilike("address", normalizedAddress)
+          .maybeSingle();
+
+        if (existingWalletError) {
+          throw existingWalletError;
+        }
+
+        if (
+          existingWallet &&
+          existingWallet.user_id !== user.id
+        ) {
+          throw new Error(
+            "This wallet is already linked to another DNGT account.",
+          );
+        }
+
+        /*
+         * Your current database rule is:
+         *
+         * one account = one wallet
+         * one wallet = one account
+         *
+         * Check the user's existing wallet.
+         */
+        const {
+          data: userWallet,
+          error: userWalletError,
+        } = await supabase
+          .from("wallets")
+          .select(
+            "id, address, network, is_primary",
+          )
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (userWalletError) {
+          throw userWalletError;
+        }
+
+        if (userWallet) {
+          /*
+           * Same wallet already saved.
+           * Nothing else to do.
+           */
+          if (
+            userWallet.address.toLowerCase() ===
+            normalizedAddress
+          ) {
+            return;
+          }
+
+          /*
+           * A different wallet is already attached
+           * to this account.
+           */
+          throw new Error(
+            "Your DNGT account already has a wallet connected. Disconnect it before connecting another wallet.",
+          );
+        }
+
+        /*
+         * First wallet for this account.
+         */
+        const {
+          error: insertError,
+        } = await supabase
+          .from("wallets")
+          .insert({
+            user_id: user.id,
+            address: normalizedAddress,
+            network: "base",
+            is_primary: true,
+          });
+
+        if (insertError) {
+          throw insertError;
+        }
+      } catch (error) {
+        if (cancelled) return;
+
+        console.error(
+          "[DNGT] Failed to save wallet:",
+          error,
+        );
+
+        setWalletError(
+          error instanceof Error
+            ? error.message
+            : "Unable to save wallet.",
+        );
+      } finally {
+        if (!cancelled) {
+          setSavingWallet(false);
+        }
+      }
+    }
+
+    saveWallet();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    address,
+    chainId,
+    isConnected,
+  ]);
 
   const wrongNetwork =
     isConnected &&
@@ -83,6 +253,18 @@ export function ConnectWallet() {
           <p className="mt-1 text-[10px] font-bold uppercase text-[#003B73]/50">
             {dngtChain.name}
           </p>
+
+          {savingWallet && (
+            <p className="mt-2 text-[9px] font-black uppercase tracking-[0.12em] text-[#003B73]/50">
+              SAVING WALLET...
+            </p>
+          )}
+
+          {walletError && (
+            <p className="mt-2 text-[10px] font-bold text-red-600">
+              {walletError}
+            </p>
+          )}
         </div>
 
         <button

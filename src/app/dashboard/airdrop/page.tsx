@@ -1,4 +1,4 @@
- "use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import {
   Share2,
   Trophy,
   Users,
+  X,
   Zap,
 } from "lucide-react";
 
@@ -44,6 +45,27 @@ type RankEntry = {
   minimum_chairs: number | string;
 };
 
+type AirdropStatus = {
+  campaign_id: string;
+  campaign_name: string;
+  campaign_status: string;
+  allocation_pool: number | string;
+  minimum_chairs: number | string;
+  ends_at: string;
+  eligible: boolean;
+  eligibility_reason: string | null;
+  wallet_address: string | null;
+  chairs: number | string;
+  allocation: number | string;
+  allocation_percentage: number | string;
+  claim_status: string;
+  claimed_at: string | null;
+  claim_transaction_hash: string | null;
+};
+
+const AIRDROP_CAMPAIGN_ID =
+  "0f6a5902-b1a0-4ef5-86e9-b82faf3a461e";
+
 type ReferralPageData = {
   dashboard: DashboardData | null;
   leaderboard: LeaderboardEntry[];
@@ -57,6 +79,12 @@ export default function ReferralsPage() {
   const [data, setData] = useState<ReferralPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [redeemOpen, setRedeemOpen] = useState(false);
+  const [airdropStatus, setAirdropStatus] =
+    useState<AirdropStatus | null>(null);
+  const [airdropLoading, setAirdropLoading] = useState(true);
+  const [airdropError, setAirdropError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -72,13 +100,30 @@ export default function ReferralsPage() {
           return;
         }
 
-        const { data: result, error } = await supabase.rpc(
-          "get_referral_page_data",
-          {
+        const [
+          { data: result, error },
+          { data: airdropResult, error: airdropStatusError },
+        ] = await Promise.all([
+          supabase.rpc("get_referral_page_data", {
             p_user_id: user.id,
             p_limit: 20,
-          },
-        );
+          }),
+          supabase.rpc("get_my_airdrop_status", {
+            p_campaign_id: AIRDROP_CAMPAIGN_ID,
+          }),
+        ]);
+
+        if (airdropStatusError) {
+          console.error(
+            "DNGT AIRDROP STATUS ERROR:",
+            airdropStatusError,
+          );
+          if (mounted) {
+            setAirdropError("Unable to load your airdrop status.");
+          }
+        } else if (mounted) {
+          setAirdropStatus(airdropResult as AirdropStatus);
+        }
 
         if (error) {
           console.error("DNGT REFERRAL PAGE ERROR:", error);
@@ -108,13 +153,15 @@ export default function ReferralsPage() {
                 minimum_chairs: Number(entry.minimum_chairs),
               }))
             : [],
-          redemption_opens_at:
-            raw.redemption_opens_at ?? null,
+          redemption_opens_at: raw.redemption_opens_at ?? null,
         });
       } catch (error) {
         console.error("DNGT REFERRAL LOAD ERROR:", error);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+          setAirdropLoading(false);
+        }
       }
     }
 
@@ -129,26 +176,29 @@ export default function ReferralsPage() {
   const username = dashboard?.username ?? "";
   const referrals = Number(dashboard?.referral_count ?? 0);
   const chairs = Number(dashboard?.chairs ?? 0);
+
+  const airdropChairs = Number(airdropStatus?.chairs ?? 0);
+  const airdropAllocation = Number(
+    airdropStatus?.allocation ?? 0,
+  );
+  const airdropPercentage = Number(
+    airdropStatus?.allocation_percentage ?? 0,
+  );
+  const airdropEligible = Boolean(airdropStatus?.eligible);
+
   const referralReward = Number(
     dashboard?.referral_reward_chairs ?? 0,
   );
 
   const currentRank = dashboard?.rank_name ?? "—";
   const currentTitle = dashboard?.title ?? "—";
-  const minimumChairs = Number(
-    dashboard?.minimum_chairs ?? 0,
-  );
 
   const nextRankName = dashboard?.next_rank_name ?? null;
+
   const nextRankChairs =
     dashboard?.next_rank_chairs == null
       ? null
       : Number(dashboard.next_rank_chairs);
-
-  const leaderboardRank =
-    dashboard?.leaderboard_rank == null
-      ? null
-      : Number(dashboard.leaderboard_rank);
 
   const rankProgress =
     nextRankChairs !== null && nextRankChairs > 0
@@ -159,6 +209,13 @@ export default function ReferralsPage() {
     nextRankChairs === null
       ? 0
       : Math.max(0, nextRankChairs - chairs);
+
+  const nextRankTitle =
+    nextRankChairs === null
+      ? null
+      : data?.ranks.find(
+          (rank) => Number(rank.minimum_chairs) === nextRankChairs,
+        )?.title ?? nextRankName;
 
   const redemptionDate = data?.redemption_opens_at
     ? new Date(data.redemption_opens_at)
@@ -180,6 +237,7 @@ export default function ReferralsPage() {
       : "";
 
   const referralPath = username ? `/@${username}` : "";
+
   const referralUrl = siteUrl
     ? `${siteUrl}${referralPath}`
     : referralPath;
@@ -220,7 +278,7 @@ export default function ReferralsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F7F7F2] text-[#003B73]">
+    <main className="min-h-screen overflow-x-hidden bg-[#F7F7F2] text-[#003B73]">
       <SiteHeader active="airdrop" />
 
       {/* HERO */}
@@ -257,7 +315,7 @@ export default function ReferralsPage() {
               </p>
 
               <div className="mt-6 inline-flex items-center gap-3 border border-[#0057A8]/15 bg-[#0057A8]/[0.04] px-4 py-3">
-                <Gift size={15} className="text-[#0057A8]" />
+                <ChairIcon size={17} />
                 <span className="text-[9px] font-black tracking-[0.12em] text-[#0057A8]">
                   CHAIRS → $DNGT
                 </span>
@@ -284,12 +342,13 @@ export default function ReferralsPage() {
                     </div>
 
                     <div className="mt-2 text-[8px] font-black tracking-[0.18em] text-white/40">
-                      REDEEMABLE FOR $DNGT FROM {redemptionLabel.toUpperCase()}
+                      REDEEMABLE FOR $DNGT FROM{" "}
+                      {redemptionLabel.toUpperCase()}
                     </div>
                   </div>
 
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center bg-[#F5E900] text-[#003B73]">
-                    <Trophy size={18} />
+                    <ChairIcon size={20} />
                   </div>
                 </div>
 
@@ -300,11 +359,54 @@ export default function ReferralsPage() {
                       loading ? "—" : referrals.toLocaleString()
                     }
                   />
+
                   <HeroStat
                     label="RANK"
                     value={loading ? "—" : currentRank}
                   />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setLeaderboardOpen(true)}
+                  className="mt-4 flex w-full items-center justify-between bg-white/10 px-4 py-4 text-left transition hover:bg-white/15"
+                >
+                  <div className="flex items-center gap-3">
+                    <Trophy size={15} className="text-[#F5E900]" />
+
+                    <div>
+                      <div className="text-[8px] font-black tracking-[0.18em] text-white/45">
+                        COMMUNITY
+                      </div>
+                      <div className="mt-1 text-xs font-black">
+                        VIEW LEADERBOARD
+                      </div>
+                    </div>
+                  </div>
+
+                  <ArrowRight size={15} className="text-white/60" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setRedeemOpen(true)}
+                  className="mt-2 flex w-full items-center justify-between bg-white/10 px-4 py-4 text-left transition hover:bg-white/15"
+                >
+                  <div className="flex items-center gap-3">
+                    <ChairIcon size={17} className="text-[#F5E900]" />
+
+                    <div>
+                      <div className="text-[8px] font-black tracking-[0.18em] text-white/45">
+                        CHAIRS
+                      </div>
+                      <div className="mt-1 text-xs font-black">
+                        REDEEM CHAIRS
+                      </div>
+                    </div>
+                  </div>
+
+                  <ArrowRight size={15} className="text-white/60" />
+                </button>
               </div>
             </div>
           </div>
@@ -383,37 +485,129 @@ export default function ReferralsPage() {
               </div>
             </div>
 
-            {/* YOUR NUMBERS */}
+            {/* AIRDROP STATUS */}
             <div className="mt-12">
               <div className="mb-7">
                 <div className="text-[8px] font-black tracking-[0.22em] text-[#0057A8]">
-                  01 — YOUR NUMBERS
+                  01 — AIRDROP
                 </div>
 
                 <h2 className="mt-2 text-3xl font-black tracking-[-0.05em] md:text-4xl">
-                  THE SCOREBOARD
+                  YOUR AIRDROP STATUS
                 </h2>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-3">
-                <StatCard
-                  label="REFERRALS"
-                  value={
-                    loading ? "—" : referrals.toLocaleString()
-                  }
-                />
-                <StatCard
-                  label="CHAIRS"
-                  value={loading ? "—" : chairs.toLocaleString()}
-                />
-                <StatCard
-                  label="PER REFERRAL"
-                  value={
-                    loading
-                      ? "—"
-                      : referralReward.toLocaleString()
-                  }
-                />
+              <div className="border border-[#003B73]/10 bg-white p-6 md:p-8">
+                {airdropLoading ? (
+                  <div>
+                    <div className="text-[8px] font-black tracking-[0.18em] text-[#0057A8]">
+                      CHECKING ELIGIBILITY
+                    </div>
+                    <p className="mt-4 text-sm text-[#003B73]/45">
+                      Loading your airdrop status…
+                    </p>
+                  </div>
+                ) : airdropError ? (
+                  <div>
+                    <div className="text-[8px] font-black tracking-[0.18em] text-red-600">
+                      AIRDROP STATUS
+                    </div>
+                    <p className="mt-4 text-sm leading-6 text-red-700">
+                      {airdropError}
+                    </p>
+                  </div>
+                ) : airdropEligible ? (
+                  <>
+                    <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                      <div>
+                        <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.18em] text-[#0057A8]">
+                          <ChairIcon size={15} />
+                          ELIGIBLE
+                        </div>
+
+                        <div className="mt-3 text-4xl font-black leading-none tracking-[-0.05em] md:text-5xl">
+                          {airdropAllocation.toLocaleString()} DNGT
+                        </div>
+
+                        <p className="mt-3 text-xs text-[#003B73]/45">
+                          Your current airdrop allocation is based on your
+                          frozen Chair snapshot.
+                        </p>
+                      </div>
+
+                      <div className="text-left md:text-right">
+                        <div className="text-3xl font-black tracking-[-0.05em]">
+                          {airdropChairs.toLocaleString()}
+                        </div>
+                        <div className="mt-1 flex items-center gap-2 text-[8px] font-black tracking-[0.14em] text-[#003B73]/35 md:justify-end">
+                          <ChairIcon size={13} />
+                          CHAIRS
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-8 grid gap-px border border-[#003B73]/10 bg-[#003B73]/10 sm:grid-cols-3">
+                      <div className="bg-white p-5">
+                        <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
+                          ALLOCATION SHARE
+                        </div>
+                        <div className="mt-2 text-xl font-black">
+                          {airdropPercentage.toFixed(2)}%
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-5">
+                        <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
+                          CLAIM STATUS
+                        </div>
+                        <div className="mt-2 text-xl font-black text-[#0057A8]">
+                          {airdropStatus?.claim_status ?? "UNCLAIMED"}
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-5">
+                        <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
+                          REDEMPTION
+                        </div>
+                        <div className="mt-2 text-xl font-black">
+                          {redemptionLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 border-t border-[#003B73]/10 pt-5">
+                      <div className="text-[7px] font-black tracking-[0.14em] text-[#003B73]/35">
+                        RECEIVING WALLET
+                      </div>
+                      <div className="mt-2 break-all font-mono text-[10px] text-[#003B73]/60">
+                        {airdropStatus?.wallet_address ?? "—"}
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-[8px] font-black tracking-[0.18em] text-[#0057A8]">
+                      NOT ELIGIBLE YET
+                    </div>
+
+                    <h3 className="mt-3 text-3xl font-black tracking-[-0.05em]">
+                      KEEP BUILDING.
+                    </h3>
+
+                    <p className="mt-4 max-w-xl text-sm leading-6 text-[#003B73]/50">
+                      {airdropStatus?.eligibility_reason ===
+                      "WALLET_NOT_CONNECTED"
+                        ? "Connect your wallet to qualify for the airdrop."
+                        : airdropStatus?.eligibility_reason ===
+                          "EMAIL_NOT_VERIFIED"
+                        ? "Verify your email to qualify for the airdrop."
+                        : airdropStatus?.eligibility_reason ===
+                          "NOT_ENOUGH_CHAIRS"
+                        ? "Earn at least 1 Chair to qualify for the airdrop."
+                        : "Complete the required account activity to qualify."}
+                    </p>
+                  </>
+                )}
               </div>
             </div>
 
@@ -421,7 +615,7 @@ export default function ReferralsPage() {
             <div className="mt-12">
               <div className="mb-7">
                 <div className="text-[8px] font-black tracking-[0.22em] text-[#0057A8]">
-                  02 — LEVEL UP
+                  01 — LEVEL UP
                 </div>
 
                 <h2 className="mt-2 text-3xl font-black tracking-[-0.05em] md:text-4xl">
@@ -442,15 +636,19 @@ export default function ReferralsPage() {
 
                     <div className="mt-3 text-xs text-[#003B73]/45">
                       {nextRankName
-                        ? `${chairsToNext.toLocaleString()} Chairs to ${nextRankName}`
+                        ? `${chairsToNext.toLocaleString()} Chairs to ${nextRankTitle}`
                         : "You reached the top."}
                     </div>
                   </div>
 
                   <div className="text-left md:text-right">
-                    <div className="text-3xl font-black tracking-[-0.05em]">
-                      {loading ? "—" : chairs.toLocaleString()}
+                    <div className="flex items-center gap-2 md:justify-end">
+                      <ChairIcon size={17} />
+                      <div className="text-3xl font-black tracking-[-0.05em]">
+                        {loading ? "—" : chairs.toLocaleString()}
+                      </div>
                     </div>
+
                     <div className="mt-1 text-[8px] font-black tracking-[0.14em] text-[#003B73]/35">
                       CHAIRS
                     </div>
@@ -471,6 +669,7 @@ export default function ReferralsPage() {
                         ? "—"
                         : `${chairs.toLocaleString()} CHAIRS`}
                     </span>
+
                     <span>
                       {nextRankChairs !== null
                         ? `${nextRankChairs.toLocaleString()} CHAIRS`
@@ -485,7 +684,7 @@ export default function ReferralsPage() {
             <div className="mt-12">
               <div className="mb-7">
                 <div className="text-[8px] font-black tracking-[0.22em] text-[#0057A8]">
-                  03 — THE LADDER
+                  02 — THE LADDER
                 </div>
 
                 <h2 className="mt-2 text-3xl font-black tracking-[-0.05em] md:text-4xl">
@@ -496,7 +695,8 @@ export default function ReferralsPage() {
               <div className="grid gap-2 sm:grid-cols-2">
                 {data?.ranks.length ? (
                   data.ranks.map((rank, index) => {
-                    const isCurrent = rank.rank_name === currentRank;
+                    const isCurrent =
+                      rank.title === currentTitle;
 
                     return (
                       <div
@@ -522,15 +722,8 @@ export default function ReferralsPage() {
                             <div className="truncate text-sm font-black">
                               {rank.title}
                             </div>
-                            <div
-                              className={`mt-1 text-[7px] font-black tracking-[0.14em] ${
-                                isCurrent
-                                  ? "text-white/55"
-                                  : "text-[#003B73]/35"
-                              }`}
-                            >
-                              {rank.rank_name.toUpperCase()}
-                            </div>
+
+
                           </div>
                         </div>
 
@@ -542,6 +735,7 @@ export default function ReferralsPage() {
                           }`}
                         >
                           {rank.minimum_chairs.toLocaleString()}
+
                           <div
                             className={`mt-1 text-[6px] tracking-[0.12em] ${
                               isCurrent
@@ -558,120 +752,6 @@ export default function ReferralsPage() {
                 ) : (
                   <div className="border border-[#003B73]/10 bg-white p-6 text-sm text-[#003B73]/45 sm:col-span-2">
                     Rank ladder loading…
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* LEADERBOARD */}
-            <div className="mt-12">
-              <div className="mb-7 flex items-end justify-between gap-5">
-                <div>
-                  <div className="text-[8px] font-black tracking-[0.22em] text-[#0057A8]">
-                    04 — THE RANKINGS
-                  </div>
-
-                  <h2 className="mt-2 text-3xl font-black tracking-[-0.05em] md:text-4xl">
-                    LEADERBOARD
-                  </h2>
-                </div>
-
-                {leaderboardRank && (
-                  <div className="hidden text-right sm:block">
-                    <div className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/35">
-                      YOUR PLACE
-                    </div>
-                    <div className="mt-1 text-xl font-black">
-                      #{leaderboardRank}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="overflow-hidden border border-[#003B73]/10 bg-white">
-                <div className="grid grid-cols-[50px_1fr_85px_100px] border-b border-[#003B73]/10 bg-[#003B73]/[0.025] px-4 py-4 text-[8px] font-black tracking-[0.14em] text-[#003B73]/40 sm:grid-cols-[56px_1fr_90px_110px] sm:px-5">
-                  <div>#</div>
-                  <div>MEMBER</div>
-                  <div className="text-right">REFERRALS</div>
-                  <div className="text-right">CHAIRS</div>
-                </div>
-
-                {data?.leaderboard.length ? (
-                  data.leaderboard.map((entry) => {
-                    const isCurrent =
-                      entry.username.toLowerCase() ===
-                      username.toLowerCase();
-
-                    return (
-                      <div
-                        key={`${entry.rank}-${entry.username}`}
-                        className={`grid grid-cols-[50px_1fr_85px_100px] items-center border-b border-[#003B73]/[0.07] px-4 py-5 last:border-b-0 sm:grid-cols-[56px_1fr_90px_110px] sm:px-5 ${
-                          isCurrent
-                            ? "bg-[#0057A8]/[0.04]"
-                            : ""
-                        }`}
-                      >
-                        <div>
-                          {entry.rank <= 3 ? (
-                            <div
-                              className={`flex h-7 w-7 items-center justify-center text-[9px] font-black ${
-                                entry.rank === 1
-                                  ? "bg-[#003B73] text-white"
-                                  : "border border-[#003B73]/15"
-                              }`}
-                            >
-                              {entry.rank}
-                            </div>
-                          ) : (
-                            <span className="pl-2 text-[9px] font-black text-[#003B73]/45">
-                              {entry.rank}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-black">
-                              @{entry.username}
-                            </span>
-                            {isCurrent && (
-                              <span className="hidden border border-[#0057A8]/20 bg-[#0057A8]/5 px-2 py-1 text-[7px] font-black tracking-[0.12em] text-[#0057A8] sm:inline-block">
-                                YOU
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="mt-1 truncate text-[7px] font-black tracking-[0.1em] text-[#003B73]/30">
-                            {entry.title}
-                          </div>
-                        </div>
-
-                        <div className="text-right text-sm font-black">
-                          {entry.referrals.toLocaleString()}
-                        </div>
-
-                        <div className="text-right">
-                          <div className="text-sm font-black text-[#0057A8]">
-                            {entry.chairs.toLocaleString()}
-                          </div>
-                          <div className="mt-1 text-[7px] font-black tracking-[0.1em] text-[#003B73]/30">
-                            CHAIRS
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="px-6 py-14 text-center">
-                    <Trophy
-                      size={22}
-                      className="mx-auto text-[#003B73]/25"
-                    />
-                    <p className="mt-4 text-[9px] font-black tracking-[0.16em] text-[#003B73]/40">
-                      {loading
-                        ? "LOADING"
-                        : "NO RANKINGS YET"}
-                    </p>
                   </div>
                 )}
               </div>
@@ -757,10 +837,10 @@ export default function ReferralsPage() {
               </p>
 
               <Link
-                href="/dashboard/airdrop"
+                href="/dashboard/missions"
                 className="group mt-6 flex items-center justify-center gap-2 bg-[#003B73] px-5 py-4 text-[8px] font-black tracking-[0.15em] text-white transition hover:bg-[#0057A8]"
               >
-                GO TO AIRDROP
+                EXPLORE
                 <ArrowRight
                   size={14}
                   className="transition-transform group-hover:translate-x-1"
@@ -776,6 +856,7 @@ export default function ReferralsPage() {
                 <div className="text-[7px] font-black tracking-[0.16em] text-[#003B73]/35">
                   WANT $DNGT?
                 </div>
+
                 <div className="mt-1 text-sm font-black">
                   GET $DNGT
                 </div>
@@ -789,6 +870,228 @@ export default function ReferralsPage() {
         </div>
       </section>
 
+      {/* LEADERBOARD MODAL */}
+      {leaderboardOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#003B73]/70 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setLeaderboardOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="leaderboard-title"
+            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden bg-[#F7F7F2] shadow-2xl"
+          >
+            {/* MODAL HEADER */}
+            <div className="flex shrink-0 items-center justify-between bg-[#003B73] px-5 py-5 text-white sm:px-7">
+              <div>
+                <div className="flex items-center gap-3 text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+                  <Trophy size={15} />
+                  COMMUNITY RANKINGS
+                </div>
+
+                <h2
+                  id="leaderboard-title"
+                  className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl"
+                >
+                  LEADERBOARD
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLeaderboardOpen(false)}
+                aria-label="Close leaderboard"
+                className="flex h-10 w-10 shrink-0 items-center justify-center bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* MODAL CONTENT */}
+            <div className="min-h-0 overflow-y-auto">
+              <div className="grid grid-cols-[48px_1fr_85px_95px] border-b border-[#003B73]/10 bg-white px-4 py-4 text-[8px] font-black tracking-[0.14em] text-[#003B73]/40 sm:grid-cols-[58px_1fr_100px_120px] sm:px-6">
+                <div>#</div>
+                <div>MEMBER</div>
+                <div className="text-right">REFERRALS</div>
+                <div className="text-right">CHAIRS</div>
+              </div>
+
+              {data?.leaderboard.length ? (
+                data.leaderboard.map((entry) => {
+                  const isCurrent =
+                    entry.username.toLowerCase() ===
+                    username.toLowerCase();
+
+                  return (
+                    <div
+                      key={`${entry.rank}-${entry.username}`}
+                      className={`grid grid-cols-[48px_1fr_85px_95px] items-center border-b border-[#003B73]/[0.07] px-4 py-5 last:border-b-0 sm:grid-cols-[58px_1fr_100px_120px] sm:px-6 ${
+                        isCurrent
+                          ? "bg-[#F5E900]/20"
+                          : "bg-white"
+                      }`}
+                    >
+                      <div>
+                        {entry.rank <= 3 ? (
+                          <div
+                            className={`flex h-7 w-7 items-center justify-center text-[9px] font-black ${
+                              entry.rank === 1
+                                ? "bg-[#003B73] text-white"
+                                : "border border-[#003B73]/15"
+                            }`}
+                          >
+                            {entry.rank}
+                          </div>
+                        ) : (
+                          <span className="pl-2 text-[9px] font-black text-[#003B73]/45">
+                            {entry.rank}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-black">
+                            @{entry.username}
+                          </span>
+
+                          {isCurrent && (
+                            <span className="hidden border border-[#0057A8]/20 bg-[#0057A8]/5 px-2 py-1 text-[7px] font-black tracking-[0.12em] text-[#0057A8] sm:inline-block">
+                              YOU
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="mt-1 truncate text-[7px] font-black tracking-[0.1em] text-[#003B73]/30">
+                          {entry.title}
+                        </div>
+                      </div>
+
+                      <div className="text-right text-sm font-black">
+                        {entry.referrals.toLocaleString()}
+                      </div>
+
+                      <div className="text-right">
+                        <div className="text-sm font-black text-[#0057A8]">
+                          {entry.chairs.toLocaleString()}
+                        </div>
+
+                        <div className="mt-1 text-[7px] font-black tracking-[0.1em] text-[#003B73]/30">
+                          CHAIRS
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="bg-white px-6 py-14 text-center">
+                  <Trophy
+                    size={22}
+                    className="mx-auto text-[#003B73]/25"
+                  />
+
+                  <p className="mt-4 text-[9px] font-black tracking-[0.16em] text-[#003B73]/40">
+                    {loading ? "LOADING" : "NO RANKINGS YET"}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* MODAL FOOTER */}
+            <div className="flex shrink-0 items-center justify-between border-t border-[#003B73]/10 bg-white px-5 py-4 sm:px-6">
+              <div className="text-[8px] font-black tracking-[0.14em] text-[#003B73]/35">
+                TOP {data?.leaderboard.length ?? 0}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setLeaderboardOpen(false)}
+                className="bg-[#003B73] px-5 py-3 text-[8px] font-black tracking-[0.15em] text-white transition hover:bg-[#0057A8]"
+              >
+                CLOSE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REDEEM CHAIRS MODAL */}
+      {redeemOpen && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#003B73]/70 p-4 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setRedeemOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="redeem-title"
+            className="flex w-full max-w-lg flex-col overflow-hidden bg-[#F7F7F2] shadow-2xl"
+          >
+            {/* MODAL HEADER */}
+            <div className="flex items-center justify-between bg-[#003B73] px-5 py-5 text-white sm:px-7">
+              <div>
+                <div className="flex items-center gap-3 text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
+                  <ChairIcon size={17} />
+                  CHAIRS
+                </div>
+
+                <h2
+                  id="redeem-title"
+                  className="mt-2 text-2xl font-black tracking-[-0.04em] sm:text-3xl"
+                >
+                  REDEEM CHAIRS
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setRedeemOpen(false)}
+                aria-label="Close chair redemption modal"
+                className="flex h-10 w-10 shrink-0 items-center justify-center bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* MODAL CONTENT */}
+            <div className="bg-white px-6 py-10 text-center sm:px-8 sm:py-12">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center bg-[#F5E900] text-[#003B73]">
+                <ChairIcon size={25} />
+              </div>
+
+              <h3 className="mt-6 text-2xl font-black tracking-[-0.04em] sm:text-3xl">
+                NOT AVAILABLE YET
+              </h3>
+
+              <p className="mx-auto mt-4 max-w-sm text-sm leading-6 text-[#003B73]/55">
+                Chairs can&apos;t be redeemed until <strong className="font-black text-[#003B73]">13 October 2026</strong>. Keep earning Chairs and come back when redemption opens.
+              </p>
+            </div>
+
+            {/* MODAL FOOTER */}
+            <div className="flex justify-end border-t border-[#003B73]/10 bg-white px-5 py-4 sm:px-6">
+              <button
+                type="button"
+                onClick={() => setRedeemOpen(false)}
+                className="bg-[#003B73] px-5 py-3 text-[8px] font-black tracking-[0.15em] text-white transition hover:bg-[#0057A8]"
+              >
+                CLOSE
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FOOTER */}
       <footer className="border-t border-[#003B73]/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 md:flex-row md:items-center md:justify-between md:px-8">
           <div className="text-[9px] font-black tracking-[0.18em] text-[#003B73]/35">
@@ -820,26 +1123,8 @@ function HeroStat({
       <div className="text-[7px] font-black tracking-[0.14em] text-white/30">
         {label}
       </div>
-      <div className="mt-1 text-lg font-black text-white">
-        {value}
-      </div>
-    </div>
-  );
-}
 
-function StatCard({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="border border-[#003B73]/10 bg-white p-6">
-      <div className="text-[8px] font-black tracking-[0.16em] text-[#003B73]/35">
-        {label}
-      </div>
-      <div className="mt-3 text-3xl font-black tracking-[-0.05em] text-[#003B73]">
+      <div className="mt-1 text-lg font-black text-white">
         {value}
       </div>
     </div>
@@ -865,10 +1150,44 @@ function MiniStep({
         <div className="text-[10px] font-black tracking-[0.05em]">
           {title}
         </div>
+
         <p className="mt-1 text-[11px] leading-5 text-[#003B73]/45">
           {text}
         </p>
       </div>
     </div>
+  );
+}
+
+function ChairIcon({ size = 20, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M7 5.5C7 4.672 7.672 4 8.5 4h7C16.328 4 17 4.672 17 5.5v5H7v-5Z"
+        fill="currentColor"
+      />
+      <path
+        d="M5 10.5h14c1.105 0 2 .895 2 2v1.5H3v-1.5c0-1.105.895-2 2-2Z"
+        fill="currentColor"
+      />
+      <path
+        d="M5 14h14v1.5c0 .828-.672 1.5-1.5 1.5h-11C5.672 17 5 16.328 5 15.5V14Z"
+        fill="currentColor"
+      />
+      <path
+        d="M6 17v3M18 17v3"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
