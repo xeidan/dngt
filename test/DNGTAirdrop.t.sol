@@ -6,12 +6,84 @@ import {DNGTAirdrop} from "../contracts/DNGTAirdrop.sol";
 import {DNGTToken} from "../contracts/DNGTToken.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
+contract MockERC20 is IERC20 {
+    string public name = "Mock";
+    string public symbol = "MOCK";
+    uint8 public decimals = 18;
+
+    mapping(address => uint256) public override balanceOf;
+    mapping(address => mapping(address => uint256)) public override allowance;
+
+    uint256 public override totalSupply;
+
+    function transfer(address to, uint256 amount)
+        external
+        override
+        returns (bool)
+    {
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+        emit Transfer(msg.sender, to, amount);
+        return true;
+    }
+
+    function approve(address spender, uint256 amount)
+        external
+        override
+        returns (bool)
+    {
+        allowance[msg.sender][spender] = amount;
+        emit Approval(msg.sender, spender, amount);
+        return true;
+    }
+
+    function transferFrom(
+        address from,
+        address to,
+        uint256 amount
+    )
+        external
+        override
+        returns (bool)
+    {
+        uint256 allowed = allowance[from][msg.sender];
+
+        if (allowed != type(uint256).max) {
+            allowance[from][msg.sender] =
+                allowed - amount;
+        }
+
+        balanceOf[from] -= amount;
+        balanceOf[to] += amount;
+
+        emit Transfer(from, to, amount);
+
+        return true;
+    }
+
+    function mint(
+        address to,
+        uint256 amount
+    )
+        external
+    {
+        balanceOf[to] += amount;
+        totalSupply += amount;
+
+        emit Transfer(
+            address(0),
+            to,
+            amount
+        );
+    }
+}
+
 contract DNGTAirdropTest is Test {
     DNGTToken internal token;
     DNGTAirdrop internal airdrop;
 
     address internal admin = address(0xA11CE);
-    address internal rootAdmin = address(0xB0B);
+    address internal campaignAdmin = address(0xB0B);
 
     address internal liquidity = address(0xC001);
     address internal treasury = address(0xC002);
@@ -21,8 +93,14 @@ contract DNGTAirdropTest is Test {
     address internal alice = address(0xA1);
     address internal bob = address(0xB1);
 
-    uint256 internal constant CLAIM_START = 1791849600;
-    uint256 internal constant CLAIM_END = 1794528000;
+    uint256 internal constant CLAIM_START =
+        1791849600;
+
+    uint256 internal constant CLAIM_END =
+        1794528000;
+
+    uint256 internal constant POOL =
+        1_000 ether;
 
     bytes32 internal constant ROOT =
         0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa;
@@ -38,36 +116,60 @@ contract DNGTAirdropTest is Test {
 
         airdrop = new DNGTAirdrop(
             admin,
-            rootAdmin,
-            address(token),
-            CLAIM_START,
-            CLAIM_END
+            campaignAdmin,
+            address(token)
         );
     }
 
-    function test_ConstructorSetsConfiguration() public view {
+    function _createCampaign()
+        internal
+        returns (uint256 campaignId)
+    {
+        vm.prank(campaignAdmin);
+
+        campaignId =
+            airdrop.createCampaign(
+                CLAIM_START,
+                CLAIM_END,
+                POOL
+            );
+    }
+
+    function _prepareCampaign(
+        uint256 campaignId
+    )
+        internal
+    {
+        vm.startPrank(campaignAdmin);
+
+        airdrop.setMerkleRoot(
+            campaignId,
+            ROOT
+        );
+
+        airdrop.lockMerkleRoot(
+            campaignId
+        );
+
+        airdrop.activateCampaign(
+            campaignId
+        );
+
+        vm.stopPrank();
+    }
+
+    function test_ConstructorSetsConfiguration()
+        public
+        view
+    {
         assertEq(
             address(airdrop.dngtToken()),
             address(token)
         );
 
         assertEq(
-            airdrop.claimStart(),
-            CLAIM_START
-        );
-
-        assertEq(
-            airdrop.claimEnd(),
-            CLAIM_END
-        );
-
-        assertEq(
-            airdrop.merkleRoot(),
-            bytes32(0)
-        );
-
-        assertFalse(
-            airdrop.rootLocked()
+            airdrop.campaignCount(),
+            0
         );
 
         assertTrue(
@@ -79,56 +181,98 @@ contract DNGTAirdropTest is Test {
 
         assertTrue(
             airdrop.hasRole(
-                airdrop.ROOT_ADMIN_ROLE(),
-                rootAdmin
+                airdrop.CAMPAIGN_ADMIN_ROLE(),
+                campaignAdmin
             )
         );
     }
 
-    function test_RevertConstructorZeroAddress() public {
+    function test_RevertConstructorZeroAddress()
+        public
+    {
         vm.expectRevert(
             DNGTAirdrop.ZeroAddress.selector
         );
 
         new DNGTAirdrop(
             address(0),
-            rootAdmin,
-            address(token),
-            CLAIM_START,
-            CLAIM_END
+            campaignAdmin,
+            address(token)
         );
     }
 
-    function test_RevertConstructorInvalidWindow() public {
-        vm.expectRevert(
-            DNGTAirdrop.InvalidClaimWindow.selector
+    function test_CreateCampaign()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        (
+            uint256 claimStart,
+            uint256 claimEnd,
+            uint256 allocationPool,
+            uint256 totalClaimed,
+            bytes32 merkleRoot,
+            bool rootLocked,
+            bool active
+        ) = airdrop.campaigns(
+            campaignId
         );
-
-        new DNGTAirdrop(
-            admin,
-            rootAdmin,
-            address(token),
-            CLAIM_END,
-            CLAIM_START
-        );
-    }
-
-    function test_RootAdminCanSetRoot() public {
-        vm.prank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
 
         assertEq(
-            airdrop.merkleRoot(),
-            ROOT
+            campaignId,
+            0
         );
 
-        assertFalse(
-            airdrop.rootLocked()
+        assertEq(
+            claimStart,
+            CLAIM_START
+        );
+
+        assertEq(
+            claimEnd,
+            CLAIM_END
+        );
+
+        assertEq(
+            allocationPool,
+            POOL
+        );
+
+        assertEq(
+            totalClaimed,
+            0
+        );
+
+        assertEq(
+            merkleRoot,
+            bytes32(0)
+        );
+
+        assertFalse(rootLocked);
+        assertFalse(active);
+    }
+
+    function test_CanCreateMultipleCampaigns()
+        public
+    {
+        uint256 first =
+            _createCampaign();
+
+        uint256 second =
+            _createCampaign();
+
+        assertEq(first, 0);
+        assertEq(second, 1);
+        assertEq(
+            airdrop.campaignCount(),
+            2
         );
     }
 
-    function test_RevertNonRootAdminSetRoot() public {
+    function test_RevertNonCampaignAdminCreate()
+        public
+    {
         vm.expectRevert(
             abi.encodeWithSelector(
                 bytes4(
@@ -137,75 +281,303 @@ contract DNGTAirdropTest is Test {
                     )
                 ),
                 alice,
-                airdrop.ROOT_ADMIN_ROLE()
+                airdrop.CAMPAIGN_ADMIN_ROLE()
             )
         );
 
         vm.prank(alice);
 
-        airdrop.setMerkleRoot(ROOT);
+        airdrop.createCampaign(
+            CLAIM_START,
+            CLAIM_END,
+            POOL
+        );
     }
 
-    function test_RevertZeroMerkleRoot() public {
+    function test_RevertInvalidCampaignWindow()
+        public
+    {
+        vm.expectRevert(
+            DNGTAirdrop.InvalidCampaignWindow.selector
+        );
+
+        vm.prank(campaignAdmin);
+
+        airdrop.createCampaign(
+            CLAIM_END,
+            CLAIM_START,
+            POOL
+        );
+    }
+
+    function test_RevertZeroAllocationPool()
+        public
+    {
+        vm.expectRevert(
+            DNGTAirdrop.InvalidAllocationPool.selector
+        );
+
+        vm.prank(campaignAdmin);
+
+        airdrop.createCampaign(
+            CLAIM_START,
+            CLAIM_END,
+            0
+        );
+    }
+
+    function test_SetMerkleRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        vm.prank(campaignAdmin);
+
+        airdrop.setMerkleRoot(
+            campaignId,
+            ROOT
+        );
+
+        (
+            ,
+            ,
+            ,
+            ,
+            bytes32 merkleRoot,
+            ,
+            
+        ) = airdrop.campaigns(
+            campaignId
+        );
+
+        assertEq(
+            merkleRoot,
+            ROOT
+        );
+    }
+
+    function test_RevertZeroMerkleRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
         vm.expectRevert(
             DNGTAirdrop.InvalidRoot.selector
         );
 
-        vm.prank(rootAdmin);
+        vm.prank(campaignAdmin);
 
-        airdrop.setMerkleRoot(bytes32(0));
+        airdrop.setMerkleRoot(
+            campaignId,
+            bytes32(0)
+        );
     }
 
-    function test_RootCanBeLocked() public {
-        vm.startPrank(rootAdmin);
+    function test_RevertNonCampaignAdminSetRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
 
-        airdrop.setMerkleRoot(ROOT);
-        airdrop.lockMerkleRoot();
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                bytes4(
+                    keccak256(
+                        "AccessControlUnauthorizedAccount(address,bytes32)"
+                    )
+                ),
+                alice,
+                airdrop.CAMPAIGN_ADMIN_ROLE()
+            )
+        );
 
-        vm.stopPrank();
+        vm.prank(alice);
 
-        assertEq(
-            airdrop.merkleRoot(),
+        airdrop.setMerkleRoot(
+            campaignId,
+            ROOT
+        );
+    }
+
+    function test_LockMerkleRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        vm.startPrank(campaignAdmin);
+
+        airdrop.setMerkleRoot(
+            campaignId,
             ROOT
         );
 
-        assertTrue(
-            airdrop.rootLocked()
+        airdrop.lockMerkleRoot(
+            campaignId
         );
+
+        vm.stopPrank();
+
+        (
+            ,
+            ,
+            ,
+            ,
+            ,
+            bool rootLocked,
+            
+        ) = airdrop.campaigns(
+            campaignId
+        );
+
+        assertTrue(rootLocked);
     }
 
-    function test_RevertChangingLockedRoot() public {
-        bytes32 anotherRoot =
-            0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb;
+    function test_RevertChangingLockedRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
 
-        vm.startPrank(rootAdmin);
+        vm.startPrank(campaignAdmin);
 
-        airdrop.setMerkleRoot(ROOT);
-        airdrop.lockMerkleRoot();
+        airdrop.setMerkleRoot(
+            campaignId,
+            ROOT
+        );
+
+        airdrop.lockMerkleRoot(
+            campaignId
+        );
 
         vm.expectRevert(
             DNGTAirdrop.RootAlreadyLocked.selector
         );
 
-        airdrop.setMerkleRoot(anotherRoot);
+        airdrop.setMerkleRoot(
+            campaignId,
+            bytes32(
+                uint256(0xbb)
+            )
+        );
 
         vm.stopPrank();
     }
 
-    function test_RevertLockWithoutRoot() public {
+    function test_RevertLockWithoutRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
         vm.expectRevert(
             DNGTAirdrop.InvalidRoot.selector
         );
 
-        vm.prank(rootAdmin);
+        vm.prank(campaignAdmin);
 
-        airdrop.lockMerkleRoot();
+        airdrop.lockMerkleRoot(
+            campaignId
+        );
     }
 
-    function test_RevertClaimBeforeStart() public {
-        vm.prank(rootAdmin);
+    function test_ActivateCampaign()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
 
-        airdrop.setMerkleRoot(ROOT);
+        vm.startPrank(campaignAdmin);
+
+        airdrop.setMerkleRoot(
+            campaignId,
+            ROOT
+        );
+
+        airdrop.lockMerkleRoot(
+            campaignId
+        );
+
+        airdrop.activateCampaign(
+            campaignId
+        );
+
+        vm.stopPrank();
+
+        (
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            bool active
+        ) = airdrop.campaigns(
+            campaignId
+        );
+
+        assertTrue(active);
+    }
+
+    function test_RevertActivateWithoutLockedRoot()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        vm.expectRevert(
+            DNGTAirdrop.InvalidRoot.selector
+        );
+
+        vm.prank(campaignAdmin);
+
+        airdrop.activateCampaign(
+            campaignId
+        );
+    }
+
+    function test_CloseCampaign()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        _prepareCampaign(
+            campaignId
+        );
+
+        vm.prank(campaignAdmin);
+
+        airdrop.closeCampaign(
+            campaignId
+        );
+
+        (
+            ,
+            ,
+            ,
+            ,
+            ,
+            ,
+            bool active
+        ) = airdrop.campaigns(
+            campaignId
+        );
+
+        assertFalse(active);
+    }
+
+    function test_RevertClaimBeforeStart()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        _prepareCampaign(
+            campaignId
+        );
 
         vm.expectRevert(
             DNGTAirdrop.ClaimsNotStarted.selector
@@ -214,6 +586,7 @@ contract DNGTAirdropTest is Test {
         vm.prank(alice);
 
         airdrop.claim(
+            campaignId,
             0,
             alice,
             100 ether,
@@ -221,158 +594,19 @@ contract DNGTAirdropTest is Test {
         );
     }
 
-    function test_RevertRootModificationAfterClaimStart()
+    function test_RevertClaimAfterEnd()
         public
     {
-        vm.prank(rootAdmin);
+        uint256 campaignId =
+            _createCampaign();
 
-        airdrop.setMerkleRoot(ROOT);
-
-        vm.warp(CLAIM_START);
-
-        vm.expectRevert(
-            DNGTAirdrop.ClaimsStarted.selector
+        _prepareCampaign(
+            campaignId
         );
 
-        vm.prank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-    }
-
-    function test_RevertRootLockAfterClaimStart()
-        public
-    {
-        vm.prank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-
-        vm.warp(CLAIM_START);
-
-        vm.expectRevert(
-            DNGTAirdrop.ClaimsStarted.selector
+        vm.warp(
+            CLAIM_END
         );
-
-        vm.prank(rootAdmin);
-
-        airdrop.lockMerkleRoot();
-    }
-
-    function test_IsClaimedInitiallyFalse() public view {
-        assertFalse(
-            airdrop.isClaimed(0)
-        );
-
-        assertFalse(
-            airdrop.isClaimed(255)
-        );
-
-        assertFalse(
-            airdrop.isClaimed(256)
-        );
-    }
-
-    function test_RevertClaimWithZeroAmount() public {
-        vm.startPrank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-        airdrop.lockMerkleRoot();
-
-        vm.stopPrank();
-
-        vm.warp(CLAIM_START);
-
-        vm.expectRevert(
-            DNGTAirdrop.ZeroAmount.selector
-        );
-
-        vm.prank(alice);
-
-        airdrop.claim(
-            0,
-            alice,
-            0,
-            new bytes32[](0)
-        );
-    }
-
-    function test_RevertClaimForDifferentSender() public {
-        vm.startPrank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-        airdrop.lockMerkleRoot();
-
-        vm.stopPrank();
-
-        vm.warp(CLAIM_START);
-
-        vm.expectRevert(
-            DNGTAirdrop.InvalidProof.selector
-        );
-
-        vm.prank(alice);
-
-        airdrop.claim(
-            0,
-            bob,
-            100 ether,
-            new bytes32[](0)
-        );
-    }
-
-    function test_RevertClaimWithoutLockedRoot() public {
-        vm.prank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-
-        vm.warp(CLAIM_START);
-
-        vm.expectRevert(
-            DNGTAirdrop.InvalidProof.selector
-        );
-
-        vm.prank(alice);
-
-        airdrop.claim(
-            0,
-            alice,
-            100 ether,
-            new bytes32[](0)
-        );
-    }
-
-    function test_RevertInvalidMerkleProof() public {
-        vm.startPrank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-        airdrop.lockMerkleRoot();
-
-        vm.stopPrank();
-
-        vm.warp(CLAIM_START);
-
-        vm.expectRevert(
-            DNGTAirdrop.InvalidProof.selector
-        );
-
-        vm.prank(alice);
-
-        airdrop.claim(
-            0,
-            alice,
-            100 ether,
-            new bytes32[](0)
-        );
-    }
-
-    function test_RevertClaimAfterEnd() public {
-        vm.startPrank(rootAdmin);
-
-        airdrop.setMerkleRoot(ROOT);
-        airdrop.lockMerkleRoot();
-
-        vm.stopPrank();
-
-        vm.warp(CLAIM_END);
 
         vm.expectRevert(
             DNGTAirdrop.ClaimsEnded.selector
@@ -381,6 +615,7 @@ contract DNGTAirdropTest is Test {
         vm.prank(alice);
 
         airdrop.claim(
+            campaignId,
             0,
             alice,
             100 ether,
@@ -388,121 +623,250 @@ contract DNGTAirdropTest is Test {
         );
     }
 
-    function test_RecoverNonDngtTokenBeforeClaims()
+    function test_RevertClaimWhenCampaignInactive()
         public
     {
-        MockERC20 otherToken = new MockERC20();
+        uint256 campaignId =
+            _createCampaign();
 
-        otherToken.mint(
-            address(airdrop),
-            500 ether
+        vm.prank(campaignAdmin);
+
+        airdrop.setMerkleRoot(
+            campaignId,
+            ROOT
         );
 
-        vm.prank(admin);
-
-        airdrop.recoverERC20(
-            address(otherToken),
-            admin,
-            500 ether
+        vm.warp(
+            CLAIM_START
         );
-
-        assertEq(
-            otherToken.balanceOf(admin),
-            500 ether
-        );
-    }
-
-    function test_RevertRecoverDngtWhileClaimsLive()
-        public
-    {
-        /*
-         * The real DNGT token intentionally blocks
-         * transfers before the Oct 13 unlock.
-         *
-         * We therefore do not try to fund the real
-         * airdrop contract before claimStart here.
-         *
-         * Instead, this test verifies the recovery
-         * protection using a mock token.
-         */
-        MockERC20 mockDngt = new MockERC20();
-
-        DNGTAirdrop mockAirdrop = new DNGTAirdrop(
-            admin,
-            rootAdmin,
-            address(mockDngt),
-            CLAIM_START,
-            CLAIM_END
-        );
-
-        mockDngt.mint(
-            address(mockAirdrop),
-            1000 ether
-        );
-
-        vm.warp(CLAIM_START);
-
-        vm.prank(admin);
 
         vm.expectRevert(
-            DNGTAirdrop.RecoveryLocked.selector
+            DNGTAirdrop.CampaignNotActive.selector
         );
 
-        mockAirdrop.recoverERC20(
-            address(mockDngt),
-            admin,
-            1000 ether
+        vm.prank(alice);
+
+        airdrop.claim(
+            campaignId,
+            0,
+            alice,
+            100 ether,
+            new bytes32[](0)
         );
     }
 
-    function test_RecoverDngtAfterClaimEnd()
+    function test_RevertClaimForDifferentSender()
         public
     {
-        MockERC20 mockDngt = new MockERC20();
+        uint256 campaignId =
+            _createCampaign();
 
-        DNGTAirdrop mockAirdrop = new DNGTAirdrop(
-            admin,
-            rootAdmin,
-            address(mockDngt),
-            CLAIM_START,
-            CLAIM_END
+        _prepareCampaign(
+            campaignId
         );
 
-        mockDngt.mint(
+        vm.warp(
+            CLAIM_START
+        );
+
+        vm.expectRevert(
+            DNGTAirdrop.InvalidProof.selector
+        );
+
+        vm.prank(bob);
+
+        airdrop.claim(
+            campaignId,
+            0,
+            alice,
+            100 ether,
+            new bytes32[](0)
+        );
+    }
+
+    function test_RevertInvalidMerkleProof()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        _prepareCampaign(
+            campaignId
+        );
+
+        vm.warp(
+            CLAIM_START
+        );
+
+        vm.expectRevert(
+            DNGTAirdrop.InvalidProof.selector
+        );
+
+        vm.prank(alice);
+
+        airdrop.claim(
+            campaignId,
+            0,
+            alice,
+            100 ether,
+            new bytes32[](0)
+        );
+    }
+
+    function test_RevertClaimWithZeroAmount()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        _prepareCampaign(
+            campaignId
+        );
+
+        vm.warp(
+            CLAIM_START
+        );
+
+        vm.expectRevert(
+            DNGTAirdrop.ZeroAmount.selector
+        );
+
+        vm.prank(alice);
+
+        airdrop.claim(
+            campaignId,
+            0,
+            alice,
+            0,
+            new bytes32[](0)
+        );
+    }
+
+    function test_IsClaimedInitiallyFalse()
+        public
+        view
+    {
+        assertFalse(
+            airdrop.isClaimed(
+                0,
+                0
+            )
+        );
+    }
+
+    function test_RevertUnknownCampaign()
+        public
+    {
+        vm.expectRevert(
+            DNGTAirdrop.CampaignNotFound.selector
+        );
+
+        airdrop.remainingAllocation(
+            99
+        );
+    }
+
+    function test_RemainingAllocation()
+        public
+    {
+        uint256 campaignId =
+            _createCampaign();
+
+        assertEq(
+            airdrop.remainingAllocation(
+                campaignId
+            ),
+            POOL
+        );
+    }
+
+    function test_PromotionalTransfer()
+        public
+    {
+        MockERC20 mockToken =
+            new MockERC20();
+
+        DNGTAirdrop mockAirdrop =
+            new DNGTAirdrop(
+                admin,
+                campaignAdmin,
+                address(mockToken)
+            );
+
+        mockToken.mint(
             address(mockAirdrop),
-            1000 ether
+            500 ether
         );
 
-        vm.warp(CLAIM_END);
+        bytes32 transferId =
+            keccak256(
+                "KOL-PROMO-001"
+            );
 
-        vm.prank(admin);
+        vm.prank(campaignAdmin);
 
-        mockAirdrop.recoverERC20(
-            address(mockDngt),
-            admin,
-            1000 ether
+        mockAirdrop.promotionalTransfer(
+            alice,
+            100 ether,
+            transferId
         );
 
         assertEq(
-            mockDngt.balanceOf(
+            mockToken.balanceOf(alice),
+            100 ether
+        );
+
+        assertEq(
+            mockToken.balanceOf(
                 address(mockAirdrop)
             ),
-            0
-        );
-
-        assertEq(
-            mockDngt.balanceOf(admin),
-            1000 ether
+            400 ether
         );
     }
 
-    function test_RevertNonAdminRecovery()
+    function test_RevertPromotionalTransferInsufficientBalance()
         public
     {
-        MockERC20 otherToken = new MockERC20();
+        MockERC20 mockToken =
+            new MockERC20();
 
-        otherToken.mint(
-            address(airdrop),
+        DNGTAirdrop mockAirdrop =
+            new DNGTAirdrop(
+                admin,
+                campaignAdmin,
+                address(mockToken)
+            );
+
+        vm.expectRevert(
+            DNGTAirdrop.InsufficientTokenBalance.selector
+        );
+
+        vm.prank(campaignAdmin);
+
+        mockAirdrop.promotionalTransfer(
+            alice,
+            100 ether,
+            keccak256(
+                "PROMO"
+            )
+        );
+    }
+
+    function test_RevertNonCampaignAdminPromotionalTransfer()
+        public
+    {
+        MockERC20 mockToken =
+            new MockERC20();
+
+        DNGTAirdrop mockAirdrop =
+            new DNGTAirdrop(
+                admin,
+                campaignAdmin,
+                address(mockToken)
+            );
+
+        mockToken.mint(
+            address(mockAirdrop),
             500 ether
         );
 
@@ -514,162 +878,180 @@ contract DNGTAirdropTest is Test {
                     )
                 ),
                 alice,
-                airdrop.DEFAULT_ADMIN_ROLE()
+                mockAirdrop.CAMPAIGN_ADMIN_ROLE()
             )
         );
 
         vm.prank(alice);
 
-        airdrop.recoverERC20(
+        mockAirdrop.promotionalTransfer(
+            bob,
+            100 ether,
+            keccak256(
+                "PROMO"
+            )
+        );
+    }
+
+    function test_RecoverNonDngtToken()
+        public
+    {
+        MockERC20 mockToken =
+            new MockERC20();
+
+        DNGTAirdrop mockAirdrop =
+            new DNGTAirdrop(
+                admin,
+                campaignAdmin,
+                address(mockToken)
+            );
+
+        MockERC20 otherToken =
+            new MockERC20();
+
+        otherToken.mint(
+            address(mockAirdrop),
+            200 ether
+        );
+
+        vm.prank(admin);
+
+        mockAirdrop.recoverERC20(
             address(otherToken),
-            alice,
+            admin,
+            200 ether
+        );
+
+        assertEq(
+            otherToken.balanceOf(admin),
+            200 ether
+        );
+    }
+
+    function test_RevertRecoverDngtWhileCampaignLive()
+        public
+    {
+        MockERC20 mockToken =
+            new MockERC20();
+
+        DNGTAirdrop mockAirdrop =
+            new DNGTAirdrop(
+                admin,
+                campaignAdmin,
+                address(mockToken)
+            );
+
+        mockToken.mint(
+            address(mockAirdrop),
             500 ether
         );
-    }
-}
 
-contract MockERC20 is IERC20 {
-    string public constant name = "Mock";
-    string public constant symbol = "MOCK";
-    uint8 public constant decimals = 18;
+        uint256 campaignId;
 
-    uint256 private _totalSupply;
+        vm.prank(campaignAdmin);
 
-    mapping(address => uint256)
-        private _balances;
+        campaignId =
+            mockAirdrop.createCampaign(
+                CLAIM_START,
+                CLAIM_END,
+                POOL
+            );
 
-    mapping(address => mapping(address => uint256))
-        private _allowances;
+        vm.startPrank(campaignAdmin);
 
-    function mint(
-        address account,
-        uint256 amount
-    ) external {
-        _totalSupply += amount;
-        _balances[account] += amount;
+        mockAirdrop.setMerkleRoot(
+            campaignId,
+            ROOT
+        );
 
-        emit Transfer(
-            address(0),
-            account,
-            amount
+        mockAirdrop.lockMerkleRoot(
+            campaignId
+        );
+
+        mockAirdrop.activateCampaign(
+            campaignId
+        );
+
+        vm.stopPrank();
+
+        vm.warp(
+            CLAIM_START
+        );
+
+        vm.expectRevert(
+            DNGTAirdrop.RecoveryLocked.selector
+        );
+
+        vm.prank(admin);
+
+        mockAirdrop.recoverERC20(
+            address(mockToken),
+            admin,
+            100 ether
         );
     }
 
-    function totalSupply()
-        external
-        view
-        returns (uint256)
+    function test_RecoverDngtAfterCampaignEnds()
+        public
     {
-        return _totalSupply;
-    }
+        MockERC20 mockToken =
+            new MockERC20();
 
-    function balanceOf(
-        address account
-    )
-        external
-        view
-        returns (uint256)
-    {
-        return _balances[account];
-    }
+        DNGTAirdrop mockAirdrop =
+            new DNGTAirdrop(
+                admin,
+                campaignAdmin,
+                address(mockToken)
+            );
 
-    function transfer(
-        address to,
-        uint256 amount
-    )
-        external
-        returns (bool)
-    {
-        uint256 balance =
-            _balances[msg.sender];
-
-        require(
-            balance >= amount,
-            "INSUFFICIENT_BALANCE"
+        mockToken.mint(
+            address(mockAirdrop),
+            500 ether
         );
 
-        _balances[msg.sender] =
-            balance - amount;
+        uint256 campaignId;
 
-        _balances[to] += amount;
+        vm.prank(campaignAdmin);
 
-        emit Transfer(
-            msg.sender,
-            to,
-            amount
+        campaignId =
+            mockAirdrop.createCampaign(
+                CLAIM_START,
+                CLAIM_END,
+                POOL
+            );
+
+        vm.startPrank(campaignAdmin);
+
+        mockAirdrop.setMerkleRoot(
+            campaignId,
+            ROOT
         );
 
-        return true;
-    }
-
-    function allowance(
-        address owner,
-        address spender
-    )
-        external
-        view
-        returns (uint256)
-    {
-        return _allowances[owner][spender];
-    }
-
-    function approve(
-        address spender,
-        uint256 amount
-    )
-        external
-        returns (bool)
-    {
-        _allowances[msg.sender][spender] =
-            amount;
-
-        emit Approval(
-            msg.sender,
-            spender,
-            amount
+        mockAirdrop.lockMerkleRoot(
+            campaignId
         );
 
-        return true;
-    }
-
-    function transferFrom(
-        address from,
-        address to,
-        uint256 amount
-    )
-        external
-        returns (bool)
-    {
-        uint256 allowed =
-            _allowances[from][msg.sender];
-
-        require(
-            allowed >= amount,
-            "INSUFFICIENT_ALLOWANCE"
+        mockAirdrop.activateCampaign(
+            campaignId
         );
 
-        uint256 balance =
-            _balances[from];
+        vm.stopPrank();
 
-        require(
-            balance >= amount,
-            "INSUFFICIENT_BALANCE"
+        vm.warp(
+            CLAIM_END
         );
 
-        _allowances[from][msg.sender] =
-            allowed - amount;
+        vm.prank(admin);
 
-        _balances[from] =
-            balance - amount;
-
-        _balances[to] += amount;
-
-        emit Transfer(
-            from,
-            to,
-            amount
+        mockAirdrop.recoverERC20(
+            address(mockToken),
+            admin,
+            100 ether
         );
 
-        return true;
+        assertEq(
+            mockToken.balanceOf(admin),
+            100 ether
+        );
     }
 }

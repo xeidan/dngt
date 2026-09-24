@@ -68,14 +68,6 @@ export async function proxy(request: NextRequest) {
    * REFERRAL LINKS
    * ============================================================
    *
-   * Public:
-   *
-   * /@xeidan
-   *
-   * Becomes:
-   *
-   * /signup?ref=xeidan
-   */
 
   if (
     pathname.startsWith("/@") &&

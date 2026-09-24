@@ -7,70 +7,100 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 contract DNGTAirdrop is AccessControl, ReentrancyGuard {
-    bytes32 public constant ROOT_ADMIN_ROLE =
-        keccak256("ROOT_ADMIN_ROLE");
+    bytes32 public constant CAMPAIGN_ADMIN_ROLE =
+        keccak256("CAMPAIGN_ADMIN_ROLE");
 
     IERC20 public immutable dngtToken;
 
-    uint256 public immutable claimStart;
-    uint256 public immutable claimEnd;
+    struct Campaign {
+        uint256 claimStart;
+        uint256 claimEnd;
+        uint256 allocationPool;
+        uint256 totalClaimed;
+        bytes32 merkleRoot;
+        bool rootLocked;
+        bool active;
+    }
 
-    bytes32 public merkleRoot;
-    bool public rootLocked;
+    mapping(uint256 => Campaign) public campaigns;
 
-    mapping(uint256 => uint256) private claimedBitMap;
+    mapping(uint256 => mapping(uint256 => uint256))
+        private claimedBitMap;
+
+    uint256 public campaignCount;
 
     error ZeroAddress();
-    error InvalidClaimWindow();
+    error InvalidCampaignWindow();
     error InvalidRoot();
-    error RootAlreadyLocked();
-    error ClaimsStarted();
+    error CampaignNotFound();
+    error CampaignAlreadyActive();
+    error CampaignNotActive();
+    error CampaignAlreadyEnded();
     error ClaimsNotStarted();
     error ClaimsEnded();
+    error RootAlreadyLocked();
+    error ClaimsAlreadyStarted();
     error AlreadyClaimed();
     error InvalidProof();
     error ZeroAmount();
+    error InvalidAllocationPool();
     error InsufficientTokenBalance();
+    error AllocationExceeded();
     error RecoveryLocked();
+    error CampaignStillActive();
 
-    event MerkleRootSet(bytes32 indexed merkleRoot);
+    event CampaignCreated(
+        uint256 indexed campaignId,
+        uint256 claimStart,
+        uint256 claimEnd,
+        uint256 allocationPool
+    );
 
-    event MerkleRootLocked(
+    event MerkleRootSet(
+        uint256 indexed campaignId,
         bytes32 indexed merkleRoot
     );
 
+    event MerkleRootLocked(
+        uint256 indexed campaignId,
+        bytes32 indexed merkleRoot
+    );
+
+    event CampaignActivated(
+        uint256 indexed campaignId
+    );
+
+    event CampaignClosed(
+        uint256 indexed campaignId
+    );
+
     event Claimed(
+        uint256 indexed campaignId,
         uint256 indexed index,
         address indexed account,
         uint256 amount
     );
 
+   event PromotionalTransfer(
+    address indexed to,
+    uint256 amount,
+    bytes32 indexed transferId
+);
+
     constructor(
         address admin,
-        address rootAdmin,
-        address dngtToken_,
-        uint256 claimStart_,
-        uint256 claimEnd_
+        address campaignAdmin,
+        address dngtToken_
     ) {
         if (
             admin == address(0) ||
-            rootAdmin == address(0) ||
+            campaignAdmin == address(0) ||
             dngtToken_ == address(0)
         ) {
             revert ZeroAddress();
         }
 
-        if (
-            claimStart_ == 0 ||
-            claimEnd_ <= claimStart_
-        ) {
-            revert InvalidClaimWindow();
-        }
-
         dngtToken = IERC20(dngtToken_);
-
-        claimStart = claimStart_;
-        claimEnd = claimEnd_;
 
         _grantRole(
             DEFAULT_ADMIN_ROLE,
@@ -78,81 +108,168 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         );
 
         _grantRole(
-            ROOT_ADMIN_ROLE,
-            rootAdmin
+            CAMPAIGN_ADMIN_ROLE,
+            campaignAdmin
         );
     }
 
-    /**
-     * @notice Set the Merkle root before claims begin.
-     * @dev The root can only be changed until it is locked.
-     */
-    function setMerkleRoot(bytes32 root)
+    function createCampaign(
+        uint256 claimStart,
+        uint256 claimEnd,
+        uint256 allocationPool
+    )
         external
-        onlyRole(ROOT_ADMIN_ROLE)
+        onlyRole(CAMPAIGN_ADMIN_ROLE)
+        returns (uint256 campaignId)
     {
+        if (
+            claimStart == 0 ||
+            claimEnd <= claimStart
+        ) {
+            revert InvalidCampaignWindow();
+        }
+
+        if (allocationPool == 0) {
+            revert InvalidAllocationPool();
+        }
+
+        campaignId = campaignCount;
+
+        campaignCount++;
+
+        campaigns[campaignId] = Campaign({
+            claimStart: claimStart,
+            claimEnd: claimEnd,
+            allocationPool: allocationPool,
+            totalClaimed: 0,
+            merkleRoot: bytes32(0),
+            rootLocked: false,
+            active: false
+        });
+
+        emit CampaignCreated(
+            campaignId,
+            claimStart,
+            claimEnd,
+            allocationPool
+        );
+    }
+
+    function setMerkleRoot(
+        uint256 campaignId,
+        bytes32 root
+    )
+        external
+        onlyRole(CAMPAIGN_ADMIN_ROLE)
+    {
+        Campaign storage campaign =
+            _campaign(campaignId);
+
         if (root == bytes32(0)) {
             revert InvalidRoot();
         }
 
-        if (rootLocked) {
+        if (campaign.rootLocked) {
             revert RootAlreadyLocked();
         }
 
-        if (block.timestamp >= claimStart) {
-            revert ClaimsStarted();
+        if (
+            block.timestamp >= campaign.claimStart
+        ) {
+            revert ClaimsAlreadyStarted();
         }
 
-        merkleRoot = root;
+        campaign.merkleRoot = root;
 
-        emit MerkleRootSet(root);
-    }
-
-    /**
-     * @notice Permanently lock the Merkle root.
-     * @dev Must happen before claims begin.
-     */
-    function lockMerkleRoot()
-        external
-        onlyRole(ROOT_ADMIN_ROLE)
-    {
-        if (merkleRoot == bytes32(0)) {
-            revert InvalidRoot();
-        }
-
-        if (rootLocked) {
-            revert RootAlreadyLocked();
-        }
-
-        if (block.timestamp >= claimStart) {
-            revert ClaimsStarted();
-        }
-
-        rootLocked = true;
-
-        emit MerkleRootLocked(
-            merkleRoot
+        emit MerkleRootSet(
+            campaignId,
+            root
         );
     }
 
-    /**
-     * @notice Claim an allocation using a valid Merkle proof.
-     *
-     * Leaf:
-     *
-     * keccak256(
-     *     bytes.concat(
-     *         keccak256(
-     *             abi.encode(
-     *                 index,
-     *                 account,
-     *                 amount
-     *             )
-     *         )
-     *     )
-     * )
-     */
+    function lockMerkleRoot(
+        uint256 campaignId
+    )
+        external
+        onlyRole(CAMPAIGN_ADMIN_ROLE)
+    {
+        Campaign storage campaign =
+            _campaign(campaignId);
+
+        if (campaign.merkleRoot == bytes32(0)) {
+            revert InvalidRoot();
+        }
+
+        if (campaign.rootLocked) {
+            revert RootAlreadyLocked();
+        }
+
+        if (
+            block.timestamp >= campaign.claimStart
+        ) {
+            revert ClaimsAlreadyStarted();
+        }
+
+        campaign.rootLocked = true;
+
+        emit MerkleRootLocked(
+            campaignId,
+            campaign.merkleRoot
+        );
+    }
+
+    function activateCampaign(
+        uint256 campaignId
+    )
+        external
+        onlyRole(CAMPAIGN_ADMIN_ROLE)
+    {
+        Campaign storage campaign =
+            _campaign(campaignId);
+
+        if (campaign.active) {
+            revert CampaignAlreadyActive();
+        }
+
+        if (!campaign.rootLocked) {
+            revert InvalidRoot();
+        }
+
+        if (
+            block.timestamp >= campaign.claimEnd
+        ) {
+            revert CampaignAlreadyEnded();
+        }
+
+        campaign.active = true;
+
+        emit CampaignActivated(
+            campaignId
+        );
+    }
+
+    function closeCampaign(
+        uint256 campaignId
+    )
+        external
+        onlyRole(CAMPAIGN_ADMIN_ROLE)
+    {
+        Campaign storage campaign =
+            _campaign(campaignId);
+
+        if (!campaign.active) {
+            revert CampaignNotActive();
+        }
+
+        campaign.active = false;
+
+        emit CampaignClosed(
+            campaignId
+        );
+    }
+
     function claim(
+        uint256 campaignId,
         uint256 index,
         address account,
         uint256 amount,
@@ -161,11 +278,22 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         external
         nonReentrant
     {
-        if (block.timestamp < claimStart) {
+        Campaign storage campaign =
+            _campaign(campaignId);
+
+        if (!campaign.active) {
+            revert CampaignNotActive();
+        }
+
+        if (
+            block.timestamp < campaign.claimStart
+        ) {
             revert ClaimsNotStarted();
         }
 
-        if (block.timestamp >= claimEnd) {
+        if (
+            block.timestamp >= campaign.claimEnd
+        ) {
             revert ClaimsEnded();
         }
 
@@ -182,13 +310,18 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         }
 
         if (
-            merkleRoot == bytes32(0) ||
-            !rootLocked
+            campaign.merkleRoot == bytes32(0) ||
+            !campaign.rootLocked
         ) {
             revert InvalidProof();
         }
 
-        if (isClaimed(index)) {
+        if (
+            isClaimed(
+                campaignId,
+                index
+            )
+        ) {
             revert AlreadyClaimed();
         }
 
@@ -207,11 +340,18 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         if (
             !MerkleProof.verify(
                 merkleProof,
-                merkleRoot,
+                campaign.merkleRoot,
                 leaf
             )
         ) {
             revert InvalidProof();
+        }
+
+        if (
+            campaign.totalClaimed + amount >
+            campaign.allocationPool
+        ) {
+            revert AllocationExceeded();
         }
 
         if (
@@ -222,9 +362,12 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
             revert InsufficientTokenBalance();
         }
 
-        // Mark the allocation as claimed
-        // before the external token transfer.
-        _setClaimed(index);
+        _setClaimed(
+            campaignId,
+            index
+        );
+
+        campaign.totalClaimed += amount;
 
         if (
             !dngtToken.transfer(
@@ -236,28 +379,29 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         }
 
         emit Claimed(
+            campaignId,
             index,
             account,
             amount
         );
     }
 
-    /**
-     * @notice Check whether an allocation
-     *         index has already been claimed.
-     */
     function isClaimed(
+        uint256 campaignId,
         uint256 index
     )
         public
         view
         returns (bool)
     {
-        uint256 wordIndex = index / 256;
-        uint256 bitIndex = index % 256;
+        uint256 wordIndex =
+            index / 256;
+
+        uint256 bitIndex =
+            index % 256;
 
         uint256 word =
-            claimedBitMap[wordIndex];
+            claimedBitMap[campaignId][wordIndex];
 
         return (
             word &
@@ -265,37 +409,62 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         ) != 0;
     }
 
-    /**
-     * @notice Count claimed entries.
-     * @dev Intended for off-chain monitoring.
-     */
-    function claimedCount(
-        uint256 totalEntries
+    function remainingAllocation(
+        uint256 campaignId
     )
         external
         view
-        returns (uint256 count)
+        returns (uint256)
     {
-        for (
-            uint256 i = 0;
-            i < totalEntries;
-            i++
-        ) {
-            if (isClaimed(i)) {
-                count++;
-            }
-        }
+        Campaign storage campaign =
+            _campaign(campaignId);
+
+        return
+            campaign.allocationPool -
+            campaign.totalClaimed;
     }
 
-    /**
-     * @notice Recover ERC20 tokens.
-     *
-     * DNGT cannot be recovered while claims
-     * are live.
-     *
-     * After claimEnd, remaining DNGT may
-     * be recovered by the admin.
-     */
+   function promotionalTransfer(
+    address to,
+    uint256 amount,
+    bytes32 transferId
+)
+        external
+        onlyRole(CAMPAIGN_ADMIN_ROLE)
+        nonReentrant
+    {
+        if (to == address(0)) {
+            revert ZeroAddress();
+        }
+
+        if (amount == 0) {
+            revert ZeroAmount();
+        }
+
+        if (
+            dngtToken.balanceOf(
+                address(this)
+            ) < amount
+        ) {
+            revert InsufficientTokenBalance();
+        }
+
+        if (
+            !dngtToken.transfer(
+                to,
+                amount
+            )
+        ) {
+            revert InsufficientTokenBalance();
+        }
+
+        emit PromotionalTransfer(
+    to,
+    amount,
+    transferId
+);
+    }
+
     function recoverERC20(
         address token,
         address to,
@@ -317,11 +486,23 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         }
 
         if (token == address(dngtToken)) {
-            if (
-                block.timestamp >= claimStart &&
-                block.timestamp < claimEnd
+            for (
+                uint256 i = 0;
+                i < campaignCount;
+                i++
             ) {
-                revert RecoveryLocked();
+                Campaign storage campaign =
+                    campaigns[i];
+
+                if (
+                    campaign.active &&
+                    block.timestamp >=
+                        campaign.claimStart &&
+                    block.timestamp <
+                        campaign.claimEnd
+                ) {
+                    revert RecoveryLocked();
+                }
             }
         }
 
@@ -335,18 +516,33 @@ contract DNGTAirdrop is AccessControl, ReentrancyGuard {
         }
     }
 
-    /**
-     * @dev Mark an allocation index as claimed.
-     */
+    function _campaign(
+        uint256 campaignId
+    )
+        internal
+        view
+        returns (Campaign storage campaign)
+    {
+        if (campaignId >= campaignCount) {
+            revert CampaignNotFound();
+        }
+
+        campaign = campaigns[campaignId];
+    }
+
     function _setClaimed(
+        uint256 campaignId,
         uint256 index
     )
         internal
     {
-        uint256 wordIndex = index / 256;
-        uint256 bitIndex = index % 256;
+        uint256 wordIndex =
+            index / 256;
 
-        claimedBitMap[wordIndex] |=
+        uint256 bitIndex =
+            index % 256;
+
+        claimedBitMap[campaignId][wordIndex] |=
             (uint256(1) << bitIndex);
     }
 }

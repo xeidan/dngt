@@ -24,9 +24,11 @@ export default async function AdminLayout({
     .eq("id", user.id)
     .single();
 
-  if (profile?.role !== "ADMIN") {
-    redirect("/");
-  }
+if (profile?.role !== "ADMIN") {
+  throw new Error(
+    `ADMIN ROLE CHECK FAILED: user=${user.email} profile=${JSON.stringify(profile)}`
+  );
+}
 
   const { data: aal, error: aalError } =
     await supabase.auth.mfa.getAuthenticatorAssuranceLevel();

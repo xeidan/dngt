@@ -1,0 +1,28 @@
+{
+  "campaignId": "0f6a5902-b1a0-4ef5-86e9-b82faf3a461e",
+  "campaignName": "DNGT Genesis Airdrop",
+  "merkleRoot": "0xc11e60092c0bb88188b168369db56dfd6ad7937783341dc08fae3f211479b0dc",
+  "allocationCount": 1,
+  "generatedAt": "2026-09-24T03:23:08.795Z",
+  "tree": {
+    "format": "standard-v1",
+    "leafEncoding": [
+      "uint256",
+      "address",
+      "uint256"
+    ],
+    "tree": [
+      "0xc11e60092c0bb88188b168369db56dfd6ad7937783341dc08fae3f211479b0dc"
+    ],
+    "values": [
+      {
+        "value": [
+          0,
+          "0x6a186e3dbd5aa37163b2712b6311916610c282d4",
+          "410000000"
+        ],
+        "treeIndex": 0
+      }
+    ]
+  }
+}
