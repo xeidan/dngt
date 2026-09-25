@@ -92,6 +92,10 @@ export function ConnectWallet() {
           return;
         }
 
+        if (!address) {
+          return;
+        }
+
         const normalizedAddress =
           address.toLowerCase();
 

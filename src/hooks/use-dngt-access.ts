@@ -87,19 +87,6 @@ export function useDngtAccess() {
    * ============================================================
    * PERSIST CONNECTED WALLET
    * ============================================================
-   *
-   * This runs for the existing Reown/AppKit + Wagmi flow.
-   *
-   * We only persist:
-   *
-   *   authenticated user
-   *   +
-   *   connected wallet
-   *   +
-   *   correct DNGT chain
-   *
-   * One account = one wallet.
-   * One wallet = one account.
    */
 
   useEffect(() => {
@@ -113,12 +100,15 @@ export function useDngtAccess() {
       return;
     }
 
+    const currentUser = user;
+    const connectedAddress = address;
+
     let cancelled = false;
 
     async function persistWallet() {
       try {
         const normalizedAddress =
-          address.toLowerCase();
+          connectedAddress.toLowerCase();
 
         /*
          * --------------------------------------------------------
@@ -144,7 +134,7 @@ export function useDngtAccess() {
 
         if (
           existingWallet &&
-          existingWallet.user_id !== user.id
+          existingWallet.user_id !== currentUser.id
         ) {
           console.error(
             "[DNGT] Wallet already belongs to another account.",
@@ -167,7 +157,7 @@ export function useDngtAccess() {
           .select(
             "id, address, network, is_primary",
           )
-          .eq("user_id", user.id)
+          .eq("user_id", currentUser.id)
           .maybeSingle();
 
         if (userWalletError) {
@@ -210,7 +200,7 @@ export function useDngtAccess() {
         } = await supabase
           .from("wallets")
           .insert({
-            user_id: user.id,
+            user_id: currentUser.id,
             address: normalizedAddress,
             network: "base-sepolia",
             is_primary: true,

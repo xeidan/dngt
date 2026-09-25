@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Check,
   Sparkles,
-  Trophy,
 } from "lucide-react";
 
 import SiteHeader from "@/components/site/site-header";
@@ -43,7 +42,7 @@ type MissionProgress = {
   progress_percent: number;
 };
 
-const filters = [
+const FILTERS = [
   {
     key: "ALL",
     label: "ALL",
@@ -66,26 +65,22 @@ const filters = [
   },
 ];
 
-function categoryLabel(category: string) {
+function categoryLabel(
+  category: string,
+) {
   switch (category) {
     case "REFERRAL":
       return "CREW";
-
     case "HOLDER":
       return "HOLDER";
-
     case "ACCOUNT":
       return "ACCOUNT";
-
     case "COMMUNITY":
       return "COMMUNITY";
-
     case "DAILY":
       return "DAILY";
-
     case "SPECIAL":
       return "SPECIAL";
-
     default:
       return category;
   }
@@ -97,38 +92,51 @@ function progressLabel(
   switch (verificationType) {
     case "REFERRAL":
       return "REFERRALS";
-
     case "PURCHASE":
       return "PURCHASE";
-
     case "WALLET":
       return "CONNECTED";
-
     default:
       return "PROGRESS";
   }
 }
 
-function getMissionErrorMessage(message: string) {
-  const normalized = message.toLowerCase();
+function getMissionErrorMessage(
+  message: string,
+) {
+  const normalized =
+    message.toLowerCase();
 
-  if (normalized.includes("wallet")) {
+  if (
+    normalized.includes("wallet")
+  ) {
     return "Connect your wallet before completing this mission.";
   }
 
-  if (normalized.includes("purchase")) {
+  if (
+    normalized.includes("purchase")
+  ) {
     return "You need to make the required DNGT purchase before completing this mission.";
   }
 
-  if (normalized.includes("referral")) {
+  if (
+    normalized.includes("referral")
+  ) {
     return "You have not met the referral requirement for this mission yet.";
   }
 
-  if (normalized.includes("mission_requires_manual_verification")) {
+  if (
+    normalized.includes(
+      "mission_requires_manual_verification",
+    )
+  ) {
     return "This mission requires manual verification.";
   }
 
-  return message || "You have not met the requirements for this mission yet.";
+  return (
+    message ||
+    "You have not met the requirements for this mission yet."
+  );
 }
 
 export default function MissionsPage() {
@@ -137,9 +145,8 @@ export default function MissionsPage() {
     [],
   );
 
-  const [missions, setMissions] = useState<
-    Mission[]
-  >([]);
+  const [missions, setMissions] =
+    useState<Mission[]>([]);
 
   const [completions, setCompletions] =
     useState<Completion[]>([]);
@@ -147,10 +154,14 @@ export default function MissionsPage() {
   const [progress, setProgress] =
     useState<MissionProgress[]>([]);
 
-  const [chairs, setChairs] = useState(0);
+  const [chairs, setChairs] =
+    useState(0);
 
   const [loading, setLoading] =
     useState(true);
+
+  const [refreshing, setRefreshing] =
+    useState(false);
 
   const [completing, setCompleting] =
     useState<string | null>(null);
@@ -159,225 +170,232 @@ export default function MissionsPage() {
     useState<string | null>(null);
 
   const [missionErrors, setMissionErrors] =
-    useState<Record<string, string>>({});
+    useState<Record<string, string>>(
+      {},
+    );
 
   const [filter, setFilter] =
     useState("ALL");
 
-  async function loadPage() {
-    setLoading(true);
+  /*
+   * ----------------------------------------------------
+   * LOAD
+   * ----------------------------------------------------
+   */
 
-    try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        setLoading(false);
-        return;
+  const loadPage = useCallback(
+    async (
+      options: {
+        silent?: boolean;
+      } = {},
+    ) => {
+      if (options.silent) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
       }
 
-      const now =
-        new Date().toISOString();
+      try {
+        const {
+          data: { user },
+        } =
+          await supabase.auth.getUser();
 
-      const [
-        {
-          data: missionData,
-          error: missionError,
-        },
-        {
-          data: completionData,
-          error: completionError,
-        },
-        {
-          data: chairData,
-          error: chairError,
-        },
-        {
-          data: progressData,
-          error: progressError,
-        },
-      ] = await Promise.all([
-        /*
-          MISSIONS
-        */
-        supabase
-          .from("missions")
-          .select(
-            `
-              id,
-              code,
-              title,
-              description,
-              category,
-              reward_chairs,
-              verification_type,
-              requirements,
-              repeatable,
-              starts_at,
-              ends_at
-            `,
-          )
-          .eq("active", true)
-          .or(
-            `starts_at.is.null,starts_at.lte.${now}`,
-          )
-          .or(
-            `ends_at.is.null,ends_at.gte.${now}`,
-          )
-          .order(
-            "created_at",
-            {
-              ascending: true,
-            },
+        if (!user) {
+          setMissions([]);
+          setCompletions([]);
+          setProgress([]);
+          setChairs(0);
+          return;
+        }
+
+        const now =
+          new Date().toISOString();
+
+        const [
+          missionResponse,
+          completionResponse,
+          chairResponse,
+          progressResponse,
+        ] = await Promise.all([
+          supabase
+            .from("missions")
+            .select(
+              `
+                id,
+                code,
+                title,
+                description,
+                category,
+                reward_chairs,
+                verification_type,
+                requirements,
+                repeatable,
+                starts_at,
+                ends_at
+              `,
+            )
+            .eq("active", true)
+            .or(
+              `starts_at.is.null,starts_at.lte.${now}`,
+            )
+            .or(
+              `ends_at.is.null,ends_at.gte.${now}`,
+            )
+            .order(
+              "created_at",
+              {
+                ascending: true,
+              },
+            ),
+
+          supabase
+            .from("mission_completions")
+            .select(
+              `
+                mission_id,
+                status,
+                completed_at
+              `,
+            )
+            .eq(
+              "user_id",
+              user.id,
+            ),
+
+          supabase
+            .from("chair_balances")
+            .select(
+              "total_chairs",
+            )
+            .eq(
+              "user_id",
+              user.id,
+            )
+            .maybeSingle(),
+
+          supabase.rpc(
+            "get_my_mission_progress",
           ),
+        ]);
 
-        /*
-          USER COMPLETIONS
-        */
-        supabase
-          .from("mission_completions")
-          .select(
-            `
-              mission_id,
-              status,
-              completed_at
-            `,
-          )
-          .eq(
-            "user_id",
-            user.id,
-          ),
+        if (
+          missionResponse.error
+        ) {
+          throw missionResponse.error;
+        }
 
-        /*
-          CHAIR BALANCE
-        */
-        supabase
-          .from("chair_balances")
-          .select(
-            "total_chairs",
-          )
-          .eq(
-            "user_id",
-            user.id,
-          )
-          .maybeSingle(),
+        if (
+          completionResponse.error
+        ) {
+          throw completionResponse.error;
+        }
 
-        /*
-          VERIFIED PROGRESS
-        */
-        supabase.rpc(
-          "get_my_mission_progress",
-        ),
-      ]);
+        if (
+          chairResponse.error
+        ) {
+          throw chairResponse.error;
+        }
 
-      if (missionError) {
-        console.error(
-          "DNGT MISSIONS ERROR:",
-          missionError,
-        );
+        if (
+          progressResponse.error
+        ) {
+          throw progressResponse.error;
+        }
 
-        setMessage(
-          "Could not load missions.",
-        );
-
-        return;
-      }
-
-      if (completionError) {
-        console.error(
-          "DNGT COMPLETIONS ERROR:",
-          completionError,
-        );
-
-        setMessage(
-          "Could not load your mission progress.",
-        );
-
-        return;
-      }
-
-      if (chairError) {
-        console.error(
-          "DNGT CHAIRS ERROR:",
-          chairError,
-        );
-      }
-
-      if (progressError) {
-        console.error(
-          "DNGT MISSION PROGRESS ERROR:",
-          progressError,
-        );
-
-        setMessage(
-          "Could not load mission progress.",
-        );
-      }
-
-      setMissions(
-        (missionData ??
-          []) as Mission[],
-      );
-
-      setCompletions(
-        (completionData ??
-          []) as Completion[],
-      );
-
-      setProgress(
-        (progressData ??
-          []).map(
-            (
-              item: MissionProgress,
-            ) => ({
-              mission_id:
-                item.mission_id,
-
-              mission_code:
-                item.mission_code,
-
-              current_value:
+        setMissions(
+          ((missionResponse.data ??
+            []) as Mission[]).map(
+            (mission) => ({
+              ...mission,
+              reward_chairs:
                 Number(
-                  item.current_value,
-                ),
-
-              target_value:
-                Number(
-                  item.target_value,
-                ),
-
-              progress_percent:
-                Number(
-                  item.progress_percent,
+                  mission.reward_chairs,
                 ),
             }),
           ),
-      );
+        );
 
-      setChairs(
-        Number(
-          chairData?.total_chairs ??
-            0,
-        ),
-      );
-    } catch (error) {
-      console.error(
-        "DNGT MISSIONS ERROR:",
-        error,
-      );
+        setCompletions(
+          ((completionResponse.data ??
+            []) as Completion[]).map(
+            (item) => ({
+              ...item,
+              status:
+                item.status,
+            }),
+          ),
+        );
 
-      setMessage(
-        "Something went wrong.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+        setProgress(
+          Array.isArray(
+            progressResponse.data,
+          )
+            ? progressResponse.data.map(
+                (item) => ({
+                  mission_id:
+                    item.mission_id,
+                  mission_code:
+                    item.mission_code,
+                  current_value:
+                    Number(
+                      item.current_value ??
+                        0,
+                    ),
+                  target_value:
+                    Number(
+                      item.target_value ??
+                        0,
+                    ),
+                  progress_percent:
+                    Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        Number(
+                          item.progress_percent ??
+                            0,
+                        ),
+                      ),
+                    ),
+                }),
+              )
+            : [],
+        );
+
+        setChairs(
+          Number(
+            chairResponse.data
+              ?.total_chairs ??
+              0,
+          ),
+        );
+      } catch (error) {
+        console.error(
+          "DNGT MISSIONS ERROR:",
+          error,
+        );
+
+        setMessage(
+          "Something went wrong while loading missions.",
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [supabase],
+  );
 
   useEffect(() => {
     loadPage();
-  }, []);
+  }, [loadPage]);
+
+  /*
+   * ----------------------------------------------------
+   * LOOKUPS
+   * ----------------------------------------------------
+   */
 
   function getCompletion(
     missionId: string,
@@ -399,16 +417,31 @@ export default function MissionsPage() {
     );
   }
 
+  /*
+   * ----------------------------------------------------
+   * COMPLETE
+   * ----------------------------------------------------
+   */
+
   async function completeMission(
     missionCode: string,
   ) {
     setCompleting(missionCode);
     setMessage(null);
-    setMissionErrors((current) => {
-      const next = { ...current };
-      delete next[missionCode];
-      return next;
-    });
+
+    setMissionErrors(
+      (current) => {
+        const next = {
+          ...current,
+        };
+
+        delete next[
+          missionCode
+        ];
+
+        return next;
+      },
+    );
 
     try {
       const {
@@ -428,21 +461,15 @@ export default function MissionsPage() {
           error,
         );
 
-        if (
-          error.message.includes(
-            "MISSION_REQUIRES_MANUAL_VERIFICATION",
-          )
-        ) {
-          setMissionErrors((current) => ({
+        setMissionErrors(
+          (current) => ({
             ...current,
-            [missionCode]: "This mission requires manual verification.",
-          }));
-        } else {
-          setMissionErrors((current) => ({
-            ...current,
-            [missionCode]: getMissionErrorMessage(error.message),
-          }));
-        }
+            [missionCode]:
+              getMissionErrorMessage(
+                error.message,
+              ),
+          }),
+        );
 
         return;
       }
@@ -457,13 +484,18 @@ export default function MissionsPage() {
       if (
         result?.already_completed
       ) {
-        setMissionErrors((current) => ({
-          ...current,
-          [missionCode]: "You have already completed this mission.",
-        }));
-      } else if (
-        result?.success
-      ) {
+        setMissionErrors(
+          (current) => ({
+            ...current,
+            [missionCode]:
+              "You have already completed this mission.",
+          }),
+        );
+
+        return;
+      }
+
+      if (result?.success) {
         setMessage(
           `Mission complete — +${Number(
             result.reward_chairs ??
@@ -471,17 +503,43 @@ export default function MissionsPage() {
           ).toLocaleString()} Chairs`,
         );
 
-        await loadPage();
-      } else {
-        setMissionErrors((current) => ({
-          ...current,
-          [missionCode]: "Mission could not be completed. Please check the requirements and try again.",
-        }));
+        await loadPage({
+          silent: true,
+        });
+
+        return;
       }
+
+      setMissionErrors(
+        (current) => ({
+          ...current,
+          [missionCode]:
+            "Mission could not be completed. Please check the requirements and try again.",
+        }),
+      );
+    } catch (error) {
+      console.error(
+        "DNGT MISSION ERROR:",
+        error,
+      );
+
+      setMissionErrors(
+        (current) => ({
+          ...current,
+          [missionCode]:
+            "Unable to verify this mission right now.",
+        }),
+      );
     } finally {
       setCompleting(null);
     }
   }
+
+  /*
+   * ----------------------------------------------------
+   * DERIVED
+   * ----------------------------------------------------
+   */
 
   const filteredMissions =
     filter === "ALL"
@@ -500,6 +558,12 @@ export default function MissionsPage() {
         )?.status ===
         "COMPLETED",
     ).length;
+
+  /*
+   * ----------------------------------------------------
+   * LOADING
+   * ----------------------------------------------------
+   */
 
   if (loading) {
     return (
@@ -528,31 +592,30 @@ export default function MissionsPage() {
       <section className="border-b border-[#003B73]/10 bg-white">
         <div className="mx-auto max-w-7xl px-5 pb-12 pt-[115px] md:px-8 md:pb-16">
           <div className="grid gap-8 lg:grid-cols-[1fr_360px] lg:items-end">
-            <div className="min-w-0">
+            <div>
               <div className="mb-5 flex items-center gap-3 text-[9px] font-black tracking-[0.22em] text-[#0057A8]">
                 <span className="h-[3px] w-8 bg-[#F5E900]" />
-
                 THE MISSION BOARD
               </div>
 
               <h1 className="max-w-3xl text-5xl font-black leading-[0.85] tracking-[-0.065em] md:text-7xl">
                 COMPLETE.
                 <br />
-
                 <span className="text-[#0057A8]">
                   EARN CHAIRS.
                 </span>
               </h1>
 
               <p className="mt-6 max-w-xl text-sm leading-6 text-[#003B73]/55 md:text-base">
-                Complete missions, get verified
-                and build your Chair balance.
+                Complete missions, get
+                verified and build your Chair
+                balance.
               </p>
             </div>
 
             <div className="bg-[#003B73] p-6 text-white">
               <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
+                <div>
                   <div className="text-[8px] font-black tracking-[0.18em] text-white/40">
                     YOUR CHAIRS
                   </div>
@@ -569,8 +632,8 @@ export default function MissionsPage() {
 
               <div className="mt-6 border-t border-white/10 pt-4 text-[8px] font-black tracking-[0.14em] text-white/40">
                 {completedCount} OF{" "}
-                {missions.length}{" "}
-                MISSIONS COMPLETED
+                {missions.length} MISSIONS
+                COMPLETED
               </div>
             </div>
           </div>
@@ -591,7 +654,7 @@ export default function MissionsPage() {
           </div>
 
           <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1">
-            {filters.map(
+            {FILTERS.map(
               (item) => {
                 const active =
                   filter ===
@@ -625,12 +688,27 @@ export default function MissionsPage() {
         </div>
 
         {message && (
-          <div className="mb-5 border border-[#0057A8]/20 bg-[#0057A8]/[0.05] px-4 py-3 text-[9px] font-black tracking-[0.08em] text-[#0057A8]">
-            {message}
+          <div className="mb-5 flex items-center justify-between gap-4 border border-[#0057A8]/20 bg-[#0057A8]/[0.05] px-4 py-3 text-[9px] font-black tracking-[0.08em] text-[#0057A8]">
+            <span>{message}</span>
+
+            <button
+              type="button"
+              onClick={() =>
+                setMessage(null)
+              }
+              className="text-[#0057A8]/50"
+            >
+              ×
+            </button>
           </div>
         )}
 
-        {/* MISSION CARDS */}
+        {refreshing && (
+          <div className="mb-4 text-[7px] font-black tracking-[0.14em] text-[#003B73]/30">
+            REFRESHING CHAIR BALANCE…
+          </div>
+        )}
+
         <div className="grid min-w-0 gap-3 md:grid-cols-2">
           {filteredMissions.map(
             (
@@ -655,7 +733,10 @@ export default function MissionsPage() {
                 completion?.status ===
                 "PENDING";
 
-              const missionError = missionErrors[mission.code];
+              const missionError =
+                missionErrors[
+                  mission.code
+                ];
 
               const current =
                 missionProgress?.current_value ??
@@ -665,20 +746,27 @@ export default function MissionsPage() {
                 missionProgress?.target_value ??
                 1;
 
-              const percent =
-                missionProgress?.progress_percent ??
-                0;
+              const percent = Math.min(
+                100,
+                Math.max(
+                  0,
+                  missionProgress?.progress_percent ??
+                    0,
+                ),
+              );
 
               return (
                 <article
-                  key={mission.id}
+                  key={
+                    mission.id
+                  }
                   className={`min-w-0 overflow-hidden border p-5 md:p-6 ${
                     completed
                       ? "border-[#0057A8] bg-[#0057A8] text-white"
                       : "border-[#003B73]/10 bg-white"
                   }`}
                 >
-                  <div className="flex min-w-0 items-start justify-between gap-4">
+                  <div className="flex items-start justify-between gap-4">
                     <div
                       className={`flex h-8 w-8 shrink-0 items-center justify-center text-[8px] font-black ${
                         completed
@@ -712,13 +800,11 @@ export default function MissionsPage() {
                   </div>
 
                   <h3 className="mt-6 break-words text-xl font-black tracking-[-0.04em] md:text-2xl">
-                    {
-                      mission.title
-                    }
+                    {mission.title}
                   </h3>
 
                   <p
-                    className={`mt-2 min-w-0 text-xs leading-5 ${
+                    className={`mt-2 text-xs leading-5 ${
                       completed
                         ? "text-white/55"
                         : "text-[#003B73]/45"
@@ -729,7 +815,6 @@ export default function MissionsPage() {
                     }
                   </p>
 
-                  {/* PROGRESS */}
                   <div
                     className={`mt-6 border-t pt-5 ${
                       completed
@@ -738,7 +823,7 @@ export default function MissionsPage() {
                     }`}
                   >
                     <div className="flex items-end justify-between gap-4">
-                      <div className="min-w-0">
+                      <div>
                         <div
                           className={`text-[7px] font-black tracking-[0.14em] ${
                             completed
@@ -751,7 +836,6 @@ export default function MissionsPage() {
 
                         <div className="mt-1 text-sm font-black">
                           {current.toLocaleString()}
-
                           <span
                             className={`mx-1 ${
                               completed
@@ -761,9 +845,7 @@ export default function MissionsPage() {
                           >
                             /
                           </span>
-
                           {target.toLocaleString()}
-
                           <span
                             className={`ml-1 text-[7px] tracking-[0.1em] ${
                               completed
@@ -778,7 +860,7 @@ export default function MissionsPage() {
                         </div>
                       </div>
 
-                      <div className="shrink-0 text-right">
+                      <div className="text-right">
                         <div
                           className={`text-[7px] font-black tracking-[0.14em] ${
                             completed
@@ -790,7 +872,7 @@ export default function MissionsPage() {
                         </div>
 
                         <div
-                          className={`mt-1 text-lg font-black ${
+                          className={`mt-1 flex items-center gap-1 text-lg font-black ${
                             completed
                               ? "text-[#F5E900]"
                               : "text-[#0057A8]"
@@ -800,13 +882,7 @@ export default function MissionsPage() {
                           +
                           {mission.reward_chairs.toLocaleString()}
 
-                          <span
-                            className={`ml-1 text-[7px] tracking-[0.1em] ${
-                              completed
-                                ? "text-white/35"
-                                : "text-[#003B73]/30"
-                            }`}
-                          >
+                          <span className="text-[7px] tracking-[0.1em] opacity-50">
                             CHAIRS
                           </span>
                         </div>
@@ -815,21 +891,16 @@ export default function MissionsPage() {
 
                     {missionError && (
                       <div className="mt-5 border border-red-200 bg-red-50 px-4 py-3 text-[#9B1C1C]">
-                        <div className="flex items-start gap-2">
-                          <span className="mt-[2px] text-[10px] font-black">⚠</span>
-                          <div>
-                            <div className="text-[7px] font-black tracking-[0.14em]">
-                              MISSION NOT COMPLETED
-                            </div>
-                            <div className="mt-1 text-[10px] font-bold leading-4">
-                              {missionError}
-                            </div>
-                          </div>
+                        <div className="text-[7px] font-black tracking-[0.14em]">
+                          MISSION NOT COMPLETED
+                        </div>
+
+                        <div className="mt-1 text-[10px] font-bold leading-4">
+                          {missionError}
                         </div>
                       </div>
                     )}
 
-                    {/* PROGRESS BAR */}
                     <div
                       className={`mt-4 h-2 overflow-hidden ${
                         completed
@@ -849,7 +920,7 @@ export default function MissionsPage() {
                       />
                     </div>
 
-                    <div className="mt-4 flex min-w-0 items-center justify-between gap-3">
+                    <div className="mt-4 flex items-center justify-between gap-3">
                       <div
                         className={`text-[7px] font-black tracking-[0.12em] ${
                           completed
@@ -857,55 +928,44 @@ export default function MissionsPage() {
                             : "text-[#003B73]/30"
                         }`}
                       >
-                        {
-                          percent
-                        }
-                        % COMPLETE
+                        {percent}%
+                        COMPLETE
                       </div>
 
-                      <div className="shrink-0">
-                        {completed ? (
-                          <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.12em] text-[#F5E900]">
-                            <Check
-                              size={
-                                13
-                              }
-                            />
-
-                            COMPLETED
-                          </div>
-                        ) : pending ? (
-                          <div className="text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
-                            VERIFICATION
-                            PENDING
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={
-                              completing ===
-                              mission.code
-                            }
-                            onClick={() =>
-                              completeMission(
-                                mission.code,
-                              )
-                            }
-                            className="flex items-center justify-center gap-2 bg-[#003B73] px-5 py-3 text-[8px] font-black tracking-[0.13em] text-white transition hover:bg-[#0057A8] disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            {completing ===
+                      {completed ? (
+                        <div className="flex items-center gap-2 text-[8px] font-black tracking-[0.12em] text-[#F5E900]">
+                          <Check size={13} />
+                          COMPLETED
+                        </div>
+                      ) : pending ? (
+                        <div className="text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                          VERIFICATION
+                          PENDING
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={
+                            completing ===
                             mission.code
-                              ? "VERIFYING"
-                              : "DO MISSION"}
+                          }
+                          onClick={() =>
+                            completeMission(
+                              mission.code,
+                            )
+                          }
+                          className="flex items-center justify-center gap-2 bg-[#003B73] px-5 py-3 text-[8px] font-black tracking-[0.13em] text-white transition hover:bg-[#0057A8] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {completing ===
+                          mission.code
+                            ? "VERIFYING"
+                            : "DO MISSION"}
 
-                            <ArrowRight
-                              size={
-                                13
-                              }
-                            />
-                          </button>
-                        )}
-                      </div>
+                          <ArrowRight
+                            size={13}
+                          />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -928,7 +988,6 @@ export default function MissionsPage() {
           </div>
         )}
 
-        {/* HOW IT WORKS — SMALL */}
         <div className="mt-10 grid gap-3 md:grid-cols-3">
           <Info
             number="01"
@@ -953,13 +1012,41 @@ export default function MissionsPage() {
   );
 }
 
-function ChairIcon({ size = 20 }: { size?: number }) {
+function ChairIcon({
+  size = 20,
+}: {
+  size?: number;
+}) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M7 5.5C7 4.672 7.672 4 8.5 4h7C16.328 4 17 4.672 17 5.5v5H7v-5Z" fill="currentColor" />
-      <path d="M5 10.5h14c1.105 0 2 .895 2 2v1.5H3v-1.5c0-1.105.895-2 2-2Z" fill="currentColor" />
-      <path d="M5 14h14v1.5c0 .828-.672 1.5-1.5 1.5h-11C5.672 17 5 16.328 5 15.5V14Z" fill="currentColor" />
-      <path d="M6 17v3M18 17v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M7 5.5C7 4.672 7.672 4 8.5 4h7C16.328 4 17 4.672 17 5.5v5H7v-5Z"
+        fill="currentColor"
+      />
+
+      <path
+        d="M5 10.5h14c1.105 0 2 .895 2 2v1.5H3v-1.5c0-1.105.895-2 2-2Z"
+        fill="currentColor"
+      />
+
+      <path
+        d="M5 14h14v1.5c0 .828-.672 1.5-1.5 1.5h-11C5.672 17 5 16.328 5 15.5V14Z"
+        fill="currentColor"
+      />
+
+      <path
+        d="M6 17v3M18 17v3"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
