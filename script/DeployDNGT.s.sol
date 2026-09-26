@@ -5,266 +5,387 @@ import {Script, console2} from "forge-std/Script.sol";
 import {DNGTToken} from "../contracts/DNGTToken.sol";
 import {DNGTSale} from "../contracts/DNGTSale.sol";
 import {DNGTLiquidityManager} from "../contracts/DNGTLiquidityManager.sol";
+import {DNGTAirdrop} from "../contracts/DNGTAirdrop.sol";
 
 contract DeployDNGT is Script {
-    function run() external returns (DNGTToken token, DNGTSale sale, DNGTLiquidityManager liquidityManager) {
-        // ============================================================
-        // ADDRESSES
-        // ============================================================
+    struct Config {
+        address admin;
+        address deployer;
+        address saleAdmin;
+        address settlementSigner;
+        address liquidityAdmin;
+        address campaignAdmin;
 
-        // Final admin: 2-of-3 DNGT Safe
-        address admin = vm.envAddress("DNGT_ADMIN");
+        address paymentWallet;
+        address liquidityWallet;
+        address treasuryWallet;
+        address communityWallet;
+        address teamWallet;
 
-        // Deployment/broadcast wallet
-        address deployer = vm.envAddress("DNGT_DEPLOYER");
+        address usdc;
+        uint256 pricePerDNGT;
+    }
 
-        // Sale administrator
-        address saleAdmin = vm.envAddress("DNGT_SALE_ADMIN");
+    function run()
+        external
+        returns (DNGTToken token, DNGTSale sale, DNGTLiquidityManager liquidityManager, DNGTAirdrop airdrop)
+    {
+        Config memory cfg = _loadConfig();
 
-        // Liquidity administrator
-        address liquidityAdmin = vm.envAddress("DNGT_LIQUIDITY_ADMIN");
+        _validateConfig(cfg);
 
-        // Allocation wallets
-        address liquidityWallet = vm.envAddress("DNGT_LIQUIDITY_WALLET");
-        address treasuryWallet = vm.envAddress("DNGT_TREASURY_WALLET");
-        address communityWallet = vm.envAddress("DNGT_COMMUNITY_WALLET");
-        address teamWallet = vm.envAddress("DNGT_TEAM_WALLET");
-
-        // USDC on the target network
-        address usdc = vm.envAddress("DNGT_USDC");
-
-        // Sale price in USDC 6-decimal units.
-        //
-        // Example:
-        // 3750 = $0.003750 per DNGT
-        //
-        // Set this from the environment rather than hardcoding it.
-        uint256 pricePerDNGT = vm.envUint("DNGT_PRICE_PER_TOKEN");
-
-        // ============================================================
-        // VALIDATION
-        // ============================================================
-
-        require(admin != address(0), "DNGT_ADMIN is zero");
-        require(deployer != address(0), "DNGT_DEPLOYER is zero");
-        require(saleAdmin != address(0), "DNGT_SALE_ADMIN is zero");
-        require(liquidityAdmin != address(0), "DNGT_LIQUIDITY_ADMIN is zero");
-
-        require(liquidityWallet != address(0), "liquidity wallet is zero");
-        require(treasuryWallet != address(0), "treasury wallet is zero");
-        require(communityWallet != address(0), "community wallet is zero");
-        require(teamWallet != address(0), "team wallet is zero");
-
-        require(usdc != address(0), "DNGT_USDC is zero");
-        require(pricePerDNGT > 0, "DNGT_PRICE_PER_TOKEN is zero");
-
-        /*
-         * IMPORTANT:
-         * The account used with --account must correspond to
-         * DNGT_DEPLOYER.
-         */
-        vm.startBroadcast(deployer);
+        vm.startBroadcast(vm.envUint("DNGT_DEPLOYER_PRIVATE_KEY"));
 
         // ============================================================
         // 1. DEPLOY TOKEN
         // ============================================================
 
-        /*
-         * The deployer temporarily controls the token.
-         *
-         * Initial token balances:
-         *
-         * Token contract:
-         *   2.05B Sale
-         *   410M Community
-         *
-         * Liquidity wallet:
-         *   615M Liquidity
-         *
-         * Treasury:
-         *   615M Treasury
-         *
-         * Team:
-         *   410M Team
-         */
-        token = new DNGTToken(deployer, liquidityWallet, treasuryWallet, communityWallet, teamWallet);
+        token =
+            new DNGTToken(cfg.deployer, cfg.liquidityWallet, cfg.treasuryWallet, cfg.communityWallet, cfg.teamWallet);
 
         // ============================================================
         // 2. DEPLOY LIQUIDITY MANAGER
         // ============================================================
 
-        liquidityManager = new DNGTLiquidityManager(deployer, liquidityAdmin, address(token), usdc);
+        liquidityManager = new DNGTLiquidityManager(cfg.deployer, cfg.liquidityAdmin, address(token), cfg.usdc);
 
         // ============================================================
         // 3. DEPLOY SALE
         // ============================================================
 
         sale = new DNGTSale(
-            deployer, saleAdmin, address(token), usdc, address(liquidityManager), treasuryWallet, pricePerDNGT
+            cfg.deployer,
+            cfg.saleAdmin,
+            cfg.settlementSigner,
+            address(token),
+            cfg.usdc,
+            cfg.paymentWallet,
+            address(liquidityManager),
+            cfg.treasuryWallet,
+            cfg.pricePerDNGT
         );
 
         // ============================================================
-        // 4. CONNECT TOKEN → SALE
+        // 4. DEPLOY AIRDROP
         // ============================================================
 
-        /*
-         * Grants SALE_ROLE to DNGTSale.
-         */
-        token.setSaleContract(address(sale));
+        airdrop = new DNGTAirdrop(cfg.deployer, cfg.campaignAdmin, address(token));
 
-        /*
-         * Move the full 2.05B sale allocation
-         * from the token contract to DNGTSale.
-         */
+        // ============================================================
+        // 5. CONNECT TOKEN → SALE
+        // ============================================================
+
+        token.setSaleContract(address(sale));
         token.initializeSaleAllocation();
 
         // ============================================================
-        // 5. CONNECT TOKEN → LIQUIDITY MANAGER
+        // 6. CONNECT TOKEN → LIQUIDITY MANAGER
         // ============================================================
 
-        /*
-         * Register the Liquidity Manager permanently.
-         */
         token.setLiquidityManager(address(liquidityManager));
-
-        /*
-         * Move the full 615M liquidity allocation
-         * from the liquidity wallet to the manager.
-         */
         token.initializeLiquidityAllocation();
 
         // ============================================================
-        // 6. TRANSFER ADMIN CONTROL TO SAFE
+        // 7. CONNECT TOKEN → AIRDROP
         // ============================================================
 
-        /*
-         * The deployment wallet temporarily controls the contracts.
-         *
-         * After configuration, the DNGT Safe becomes the permanent
-         * DEFAULT_ADMIN_ROLE.
-         */
-        if (admin != deployer) {
-            token.grantRole(token.DEFAULT_ADMIN_ROLE(), admin);
+        token.setAirdropContract(address(airdrop));
+        token.initializeCommunityAllocation();
 
-            token.revokeRole(token.DEFAULT_ADMIN_ROLE(), deployer);
+        // ============================================================
+        // 8. TRANSFER ADMIN CONTROL TO SAFE
+        // ============================================================
 
-            sale.grantRole(sale.DEFAULT_ADMIN_ROLE(), admin);
-
-            sale.revokeRole(sale.DEFAULT_ADMIN_ROLE(), deployer);
-
-            liquidityManager.grantRole(liquidityManager.DEFAULT_ADMIN_ROLE(), admin);
-
-            liquidityManager.revokeRole(liquidityManager.DEFAULT_ADMIN_ROLE(), deployer);
-        }
+        _transferAdmin(token, sale, liquidityManager, airdrop, cfg.deployer, cfg.admin);
 
         vm.stopBroadcast();
 
         // ============================================================
-        // 7. POST-DEPLOYMENT VERIFICATION
+        // 9. VERIFY EVERYTHING
         // ============================================================
+
+        _verifyDeployment(token, sale, liquidityManager, airdrop, cfg);
+
+        // ============================================================
+        // 10. SUMMARY
+        // ============================================================
+
+        _logDeploymentSummary(token, sale, liquidityManager, airdrop, cfg);
+    }
+
+    // ================================================================
+    // CONFIG
+    // ================================================================
+
+    function _loadConfig() internal view returns (Config memory cfg) {
+        cfg.admin = vm.envAddress("DNGT_ADMIN");
+        cfg.deployer = vm.envAddress("DNGT_DEPLOYER");
+
+        cfg.saleAdmin = vm.envAddress("DNGT_SALE_ADMIN");
+        cfg.settlementSigner = vm.envAddress("DNGT_SETTLEMENT_SIGNER");
+
+        cfg.liquidityAdmin = vm.envAddress("DNGT_LIQUIDITY_ADMIN");
+        cfg.campaignAdmin = vm.envAddress("DNGT_CAMPAIGN_ADMIN");
+
+        cfg.paymentWallet = vm.envAddress("DNGT_PAYMENT_WALLET");
+
+        cfg.liquidityWallet = vm.envAddress("DNGT_LIQUIDITY_WALLET");
+        cfg.treasuryWallet = vm.envAddress("DNGT_TREASURY_WALLET");
+
+        cfg.communityWallet = vm.envAddress("DNGT_COMMUNITY_WALLET");
+        cfg.teamWallet = vm.envAddress("DNGT_TEAM_WALLET");
+
+        cfg.usdc = vm.envAddress("DNGT_USDC");
+
+        cfg.pricePerDNGT = vm.envUint("DNGT_PRICE_PER_TOKEN");
+    }
+
+    function _validateConfig(Config memory cfg) internal pure {
+        require(cfg.admin != address(0), "DNGT_ADMIN is zero");
+        require(cfg.deployer != address(0), "DNGT_DEPLOYER is zero");
+
+        require(cfg.saleAdmin != address(0), "DNGT_SALE_ADMIN is zero");
+        require(
+            cfg.settlementSigner != address(0),
+            "DNGT_SETTLEMENT_SIGNER is zero"
+        );
+
+        require(
+            cfg.liquidityAdmin != address(0),
+            "DNGT_LIQUIDITY_ADMIN is zero"
+        );
+
+        require(
+            cfg.campaignAdmin != address(0),
+            "DNGT_CAMPAIGN_ADMIN is zero"
+        );
+
+        require(
+            cfg.paymentWallet != address(0),
+            "DNGT_PAYMENT_WALLET is zero"
+        );
+
+        require(
+            cfg.liquidityWallet != address(0),
+            "liquidity wallet is zero"
+        );
+
+        require(
+            cfg.treasuryWallet != address(0),
+            "treasury wallet is zero"
+        );
+
+        require(
+            cfg.communityWallet != address(0),
+            "community wallet is zero"
+        );
+
+        require(
+            cfg.teamWallet != address(0),
+            "team wallet is zero"
+        );
+
+        require(cfg.usdc != address(0), "DNGT_USDC is zero");
+
+        require(
+            cfg.pricePerDNGT > 0,
+            "DNGT_PRICE_PER_TOKEN is zero"
+        );
+    }
+
+    // ================================================================
+    // ADMIN TRANSFER
+    // ================================================================
+
+    function _transferAdmin(
+        DNGTToken token,
+        DNGTSale sale,
+        DNGTLiquidityManager liquidityManager,
+        DNGTAirdrop airdrop,
+        address deployer,
+        address admin
+    ) internal {
+        if (admin == deployer) {
+            return;
+        }
+
+        // Token
+        token.grantRole(token.DEFAULT_ADMIN_ROLE(), admin);
+
+        token.revokeRole(token.DEFAULT_ADMIN_ROLE(), deployer);
+
+        // Sale
+        sale.grantRole(sale.DEFAULT_ADMIN_ROLE(), admin);
+
+        sale.revokeRole(sale.DEFAULT_ADMIN_ROLE(), deployer);
+
+        // Liquidity Manager
+        liquidityManager.grantRole(liquidityManager.DEFAULT_ADMIN_ROLE(), admin);
+
+        liquidityManager.revokeRole(liquidityManager.DEFAULT_ADMIN_ROLE(), deployer);
+
+        // Airdrop
+        airdrop.grantRole(airdrop.DEFAULT_ADMIN_ROLE(), admin);
+
+        airdrop.revokeRole(airdrop.DEFAULT_ADMIN_ROLE(), deployer);
+    }
+
+    // ================================================================
+    // VERIFICATION
+    // ================================================================
+
+    function _verifyDeployment(
+        DNGTToken token,
+        DNGTSale sale,
+        DNGTLiquidityManager liquidityManager,
+        DNGTAirdrop airdrop,
+        Config memory cfg
+    ) internal view {
+        // ------------------------------------------------------------
+        // TOTAL SUPPLY
+        // ------------------------------------------------------------
 
         require(token.totalSupply() == 4_100_000_000 ether, "invalid total supply");
 
-        // Sale allocation
+        // ------------------------------------------------------------
+        // SALE
+        // ------------------------------------------------------------
+
         require(token.balanceOf(address(sale)) == 2_050_000_000 ether, "sale allocation incorrect");
 
-        // Liquidity allocation
-        require(
-            token.balanceOf(address(liquidityManager)) == 615_000_000 ether, "liquidity manager allocation incorrect"
-        );
-
-        // Treasury allocation
-        require(token.balanceOf(treasuryWallet) == 615_000_000 ether, "treasury allocation incorrect");
-
-        // Community allocation
-        require(token.balanceOf(address(token)) == 410_000_000 ether, "community allocation incorrect");
-
-        // Team allocation
-        require(token.balanceOf(teamWallet) == 410_000_000 ether, "team allocation incorrect");
-
-        // Sale configuration
         require(token.saleContract() == address(sale), "sale contract incorrect");
 
         require(token.hasRole(token.SALE_ROLE(), address(sale)), "sale role missing");
 
-        // Liquidity configuration
-        require(token.liquidityManager() == address(liquidityManager), "liquidity manager incorrect");
+        require(address(sale.dngtToken()) == address(token), "sale token incorrect");
 
-        // Sale configuration
-        require(sale.dngtToken() == address(token), "sale token incorrect");
-
-        require(address(sale.usdc()) == usdc, "sale USDC incorrect");
+        require(address(sale.usdc()) == cfg.usdc, "sale USDC incorrect");
 
         require(sale.liquidityManager() == address(liquidityManager), "sale liquidity manager incorrect");
 
-        require(sale.treasurySafe() == treasuryWallet, "sale treasury incorrect");
+        require(sale.treasurySafe() == cfg.treasuryWallet, "sale treasury incorrect");
 
-        require(sale.pricePerDNGT() == pricePerDNGT, "sale price incorrect");
+        require(sale.pricePerDNGT() == cfg.pricePerDNGT, "sale price incorrect");
 
         require(sale.remainingSaleTokens() == 2_050_000_000 ether, "sale remaining allocation incorrect");
 
-        // Liquidity Manager configuration
+        // ------------------------------------------------------------
+        // LIQUIDITY
+        // ------------------------------------------------------------
+
+        require(token.balanceOf(address(liquidityManager)) == 615_000_000 ether, "liquidity allocation incorrect");
+
+        require(token.liquidityManager() == address(liquidityManager), "liquidity manager incorrect");
+
         require(address(liquidityManager.dngtToken()) == address(token), "liquidity manager token incorrect");
 
-        require(address(liquidityManager.usdc()) == usdc, "liquidity manager USDC incorrect");
+        require(address(liquidityManager.usdc()) == cfg.usdc, "liquidity manager USDC incorrect");
 
-        require(liquidityManager.availableDNGT() == 615_000_000 ether, "liquidity manager DNGT balance incorrect");
+        require(liquidityManager.availableDNGT() == 615_000_000 ether, "liquidity manager DNGT incorrect");
 
-        // Final admin
-        require(token.hasRole(token.DEFAULT_ADMIN_ROLE(), admin), "final token admin missing");
+        // ------------------------------------------------------------
+        // AIRDROP
+        // ------------------------------------------------------------
 
-        require(sale.hasRole(sale.DEFAULT_ADMIN_ROLE(), admin), "final sale admin missing");
+        require(token.balanceOf(address(airdrop)) == 410_000_000 ether, "airdrop allocation incorrect");
+
+        require(token.airdropContract() == address(airdrop), "airdrop contract incorrect");
+
+        // ------------------------------------------------------------
+        // TREASURY
+        // ------------------------------------------------------------
+
+        require(token.balanceOf(cfg.treasuryWallet) == 615_000_000 ether, "treasury allocation incorrect");
+
+        // ------------------------------------------------------------
+        // TEAM
+        // ------------------------------------------------------------
+
+        require(token.balanceOf(cfg.teamWallet) == 410_000_000 ether, "team allocation incorrect");
+
+        // ------------------------------------------------------------
+        // TOKEN ADMIN
+        // ------------------------------------------------------------
+
+        require(token.hasRole(token.DEFAULT_ADMIN_ROLE(), cfg.admin), "final token admin missing");
+
+        // ------------------------------------------------------------
+        // SALE ADMIN
+        // ------------------------------------------------------------
+
+        require(sale.hasRole(sale.DEFAULT_ADMIN_ROLE(), cfg.admin), "final sale admin missing");
+
+        require(sale.hasRole(sale.SALE_ADMIN_ROLE(), cfg.saleAdmin), "sale admin role missing");
+
+        // ------------------------------------------------------------
+        // LIQUIDITY ADMIN
+        // ------------------------------------------------------------
 
         require(
-            liquidityManager.hasRole(liquidityManager.DEFAULT_ADMIN_ROLE(), admin),
-            "final liquidity manager admin missing"
+            liquidityManager.hasRole(liquidityManager.DEFAULT_ADMIN_ROLE(), cfg.admin), "final liquidity admin missing"
         );
 
-        // Sale admin
-        require(sale.hasRole(sale.SALE_ADMIN_ROLE(), saleAdmin), "sale admin role missing");
-
-        // Liquidity admin
         require(
-            liquidityManager.hasRole(liquidityManager.LIQUIDITY_ADMIN_ROLE(), liquidityAdmin),
-            "liquidity admin role missing"
+            liquidityManager.hasRole(liquidityManager.LIQUIDITY_ADMIN_ROLE(), cfg.liquidityAdmin),
+            "liquidity role missing"
         );
 
-        // ============================================================
-        // 8. DEPLOYMENT SUMMARY
-        // ============================================================
+        // ------------------------------------------------------------
+        // AIRDROP ADMIN
+        // ------------------------------------------------------------
 
+        require(airdrop.hasRole(airdrop.DEFAULT_ADMIN_ROLE(), cfg.admin), "final airdrop admin missing");
+
+        require(airdrop.hasRole(airdrop.CAMPAIGN_ADMIN_ROLE(), cfg.campaignAdmin), "campaign admin role missing");
+    }
+
+    // ================================================================
+    // SUMMARY
+    // ================================================================
+
+    function _logDeploymentSummary(
+        DNGTToken token,
+        DNGTSale sale,
+        DNGTLiquidityManager liquidityManager,
+        DNGTAirdrop airdrop,
+        Config memory cfg
+    ) internal view {
         console2.log("====================================");
-        console2.log("DNGT DEPLOYMENT COMPLETE");
+        console2.log("DNGT FULL STACK DEPLOYMENT COMPLETE");
         console2.log("====================================");
 
         console2.log("DNGT Token:", address(token));
+
         console2.log("DNGT Sale:", address(sale));
+
         console2.log("Liquidity Manager:", address(liquidityManager));
 
-        console2.log("Admin Safe:", admin);
-        console2.log("Deployer:", deployer);
+        console2.log("Airdrop:", address(airdrop));
 
-        console2.log("Sale Admin:", saleAdmin);
-        console2.log("Liquidity Admin:", liquidityAdmin);
+        console2.log("Admin Safe:", cfg.admin);
 
-        console2.log("USDC:", usdc);
+        console2.log("Sale Admin:", cfg.saleAdmin);
 
-        console2.log("Liquidity Wallet:", liquidityWallet);
-        console2.log("Treasury Wallet:", treasuryWallet);
-        console2.log("Community Wallet:", communityWallet);
-        console2.log("Team Wallet:", teamWallet);
+        console2.log("Liquidity Admin:", cfg.liquidityAdmin);
 
-        console2.log("Price Per DNGT:", pricePerDNGT);
+        console2.log("Campaign Admin:", cfg.campaignAdmin);
 
-        console2.log("Sale Allocation:", token.balanceOf(address(sale)));
+        console2.log("USDC:", cfg.usdc);
 
-        console2.log("Liquidity Allocation:", token.balanceOf(address(liquidityManager)));
+        console2.log("Price Per DNGT:", cfg.pricePerDNGT);
 
-        console2.log("Community Allocation:", token.balanceOf(address(token)));
+        console2.log("------------------------------------");
+        console2.log("ALLOCATIONS");
 
-        console2.log("Treasury Allocation:", token.balanceOf(treasuryWallet));
+        console2.log("Sale:", token.balanceOf(address(sale)));
 
-        console2.log("Team Allocation:", token.balanceOf(teamWallet));
+        console2.log("Liquidity:", token.balanceOf(address(liquidityManager)));
+
+        console2.log("Airdrop:", token.balanceOf(address(airdrop)));
+
+        console2.log("Treasury:", token.balanceOf(cfg.treasuryWallet));
+
+        console2.log("Team:", token.balanceOf(cfg.teamWallet));
 
         console2.log("Total Supply:", token.totalSupply());
 

@@ -317,7 +317,7 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
     );
 
     const isMainnet =
-      configuredChain === "base";
+  configuredChain === "base-mainnet";
 
     const network = isMainnet
       ? "BASE"

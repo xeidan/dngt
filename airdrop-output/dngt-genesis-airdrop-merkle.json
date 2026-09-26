@@ -1,12 +1,12 @@
 {
-  "campaignId": "5f78f5cd-86df-4774-ba4f-a1b28a7646f0",
-  "campaignName": "DNGT Genesis Airdrop",
+  "campaignId": "bd5fb4d3-05d3-406c-a79f-08d21f8826c3",
+  "campaignName": "dangote campaign",
   "status": "FINALIZED",
   "allocationPool": "50000000",
-  "totalAllocation": "220",
+  "totalAllocation": "72600",
   "allocationCount": 1,
-  "merkleRoot": "0xba30d4965aaafbf1116a4497a2bf68ccfed178aea566353dd63de60917a74c60",
-  "generatedAt": "2026-09-25T00:33:36.301Z",
+  "merkleRoot": "0x17095d6d0692210b629a8a909be996a19944816f0b249cd9ad1c61350caf70e8",
+  "generatedAt": "2026-09-26T15:46:16.073Z",
   "tokenDecimals": 18,
   "tree": {
     "format": "standard-v1",
@@ -16,14 +16,14 @@
       "uint256"
     ],
     "tree": [
-      "0xba30d4965aaafbf1116a4497a2bf68ccfed178aea566353dd63de60917a74c60"
+      "0x17095d6d0692210b629a8a909be996a19944816f0b249cd9ad1c61350caf70e8"
     ],
     "values": [
       {
         "value": [
           0,
           "0x6a186e3dbd5aa37163b2712b6311916610c282d4",
-          "220000000000000000000"
+          "72600000000000000000000"
         ],
         "treeIndex": 0
       }

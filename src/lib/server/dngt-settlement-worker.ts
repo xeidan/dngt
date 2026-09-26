@@ -1,5 +1,6 @@
+import dotenv from "dotenv";
 
-import "dotenv/config";
+dotenv.config({ path: ".env.local" });
 
 import { createHash, randomUUID } from "crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -48,9 +49,9 @@ type PendingPurchase = {
 function getChain() {
   const chainName = process.env.NEXT_PUBLIC_DNGT_CHAIN;
 
-  if (chainName === "base") {
-    return base;
-  }
+  if (chainName === "base-mainnet") {
+  return base;
+}
 
   if (chainName === "base-sepolia") {
     return baseSepolia;
@@ -64,8 +65,8 @@ function getChain() {
 function getRpcUrl() {
   const chainName = process.env.NEXT_PUBLIC_DNGT_CHAIN;
 
-  if (chainName === "base") {
-    const url = process.env.BASE_MAINNET_RPC_URL;
+  if (chainName === "base-mainnet") {
+  const url = process.env.BASE_MAINNET_RPC_URL;
 
     if (!url) {
       throw new Error(
@@ -183,7 +184,7 @@ function purchaseIdToBytes32(
 
 /**
  * Convert a decimal DNGT amount into 18-decimal
- * ERC20 base units without using JavaScript floating point.
+ * ERC20 base units without JavaScript floating point.
  */
 function dngtAmountToBaseUnits(
   value: string | number,
@@ -637,7 +638,8 @@ async function markSettlementFailed(
   const { error } = await supabase
     .from("purchases")
     .update({
-      dngt_settlement_status: "FAILED",
+      dngt_settlement_status:
+        "FAILED",
     })
     .eq("id", purchaseId)
     .in("dngt_settlement_status", [
@@ -655,14 +657,21 @@ async function markSettlementFailed(
     `[DNGT settlement] Purchase ${purchaseId} failed: ${failureReason}`,
   );
 }
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   processDngtSettlementQueue()
     .then((result) => {
-      console.log("[DNGT settlement] Worker result:", result);
+      console.log(
+        "[DNGT settlement] Worker result:",
+        result,
+      );
       process.exit(0);
     })
     .catch((error) => {
-      console.error("[DNGT settlement] Worker failed:", error);
+      console.error(
+        "[DNGT settlement] Worker failed:",
+        error,
+      );
       process.exit(1);
     });
 }

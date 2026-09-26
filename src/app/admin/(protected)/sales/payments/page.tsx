@@ -165,7 +165,7 @@ export default async function AdminPaymentsPage() {
                   <td className="px-5 py-5">
                     {payment.transaction_hash ? (
                       <a
-                        href={`https://sepolia.basescan.org/tx/${payment.transaction_hash}`}
+                        href={`${process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet" ? "https://basescan.org/tx" : "https://sepolia.basescan.org/tx"}/${payment.transaction_hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-mono text-[9px] text-[#003B73] underline"

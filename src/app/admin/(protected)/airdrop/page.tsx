@@ -246,23 +246,23 @@ useEffect(() => {
   initialise();
 }, [supabase]);
 
-  useEffect(() => {
-    if (!campaignId) return;
-    load(campaignId);
-  }, [campaignId, load]);
 
-  /*
-   * ============================================================
-   * SELECT CAMPAIGN
-   * ============================================================
-   */
 
-  function selectCampaign(id: string) {
-    setCampaignId(id);
-    setConfigured(false);
-    setMessage("");
-    setError("");
-  }
+/*
+ * ============================================================
+ * SELECT CAMPAIGN
+ * ============================================================
+ */
+
+async function selectCampaign(id: string) {
+  setCampaignId(id);
+  setConfigured(false);
+  setMessage("");
+  setError("");
+  setData(null);
+
+  await load(id);
+}
 
   /*
    * ============================================================
@@ -1517,7 +1517,7 @@ function CampaignForm({
       />
 
       <Field
-        label="CHAIRS PER 1 DNGT"
+        label="DNGT PER CHAIR"
         value={chairsPerDngt}
         onChange={setChairsPerDngt}
         type="number"

@@ -1,4 +1,3 @@
-
 import {
   createPublicClient,
   createWalletClient,
@@ -11,15 +10,15 @@ import { base, baseSepolia } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 
 const DNGT_SALE_ABI = parseAbi([
-  "function releaseTokens(bytes32 purchaseId, address buyer, uint256 amount)",
+  "function settle(bytes32 purchaseId, address buyer, uint256 dngtAmount)",
   "function settledPurchases(bytes32 purchaseId) view returns (bool)",
-  "event TokensReleased(bytes32 indexed purchaseId, address indexed buyer, uint256 amount, address indexed settlementExecutor)",
+  "event TokensPurchased(bytes32 indexed purchaseId, address indexed buyer, uint256 dngtAmount, uint256 usdcAmount, uint256 liquidityUSDC, uint256 treasuryUSDC)",
 ]);
 
 function getChain() {
   const chainName = process.env.NEXT_PUBLIC_DNGT_CHAIN;
 
-  if (chainName === "base") {
+  if (chainName === "base-mainnet") {
     return base;
   }
 
@@ -33,7 +32,7 @@ function getChain() {
 function getRpcUrl() {
   const chainName = process.env.NEXT_PUBLIC_DNGT_CHAIN;
 
-  if (chainName === "base") {
+  if (chainName === "base-mainnet") {
     const url = process.env.BASE_MAINNET_RPC_URL;
 
     if (!url) {
@@ -93,6 +92,7 @@ export type SettleDngtPurchaseParams = {
    * This is intentionally BEFORE waitForTransactionReceipt().
    */
   onBroadcast?: (transactionHash: Hex) => Promise<void>;
+
   nonce?: number;
 };
 
@@ -130,9 +130,9 @@ export async function settleDngtPurchase({
   const purchaseIdBytes32 = purchaseId as Hex;
 
   /*
-   * First check the contract itself.
+   * Check the sale contract first.
    *
-   * This makes settlement idempotent even if our database state
+   * This makes settlement idempotent even if the database state
    * temporarily disagrees with the blockchain.
    */
   const alreadySettled = await publicClient.readContract({
@@ -147,7 +147,7 @@ export async function settleDngtPurchase({
       address: saleAddress,
       event: {
         type: "event",
-        name: "TokensReleased",
+        name: "TokensPurchased",
         inputs: [
           {
             indexed: true,
@@ -161,13 +161,23 @@ export async function settleDngtPurchase({
           },
           {
             indexed: false,
-            name: "amount",
+            name: "dngtAmount",
             type: "uint256",
           },
           {
-            indexed: true,
-            name: "settlementExecutor",
-            type: "address",
+            indexed: false,
+            name: "usdcAmount",
+            type: "uint256",
+          },
+          {
+            indexed: false,
+            name: "liquidityUSDC",
+            type: "uint256",
+          },
+          {
+            indexed: false,
+            name: "treasuryUSDC",
+            type: "uint256",
           },
         ],
       },
@@ -185,10 +195,27 @@ export async function settleDngtPurchase({
     };
   }
 
+  /*
+   * Simulate the DNGTSale.settle() call before broadcasting.
+   *
+   * The settlement signer calls the sale contract.
+   *
+   * The sale contract itself:
+   *
+   * 1. Validates the purchase ID.
+   * 2. Prevents duplicate settlement.
+   * 3. Checks the 2.05B sale allocation.
+   * 4. Calculates the USDC amount.
+   * 5. Pulls 50% of USDC from the payment wallet
+   *    into the Liquidity Manager.
+   * 6. Pulls 50% of USDC from the payment wallet
+   *    into the Treasury Safe.
+   * 7. Releases DNGT to the buyer.
+   */
   const { request } = await publicClient.simulateContract({
     address: saleAddress,
     abi: DNGT_SALE_ABI,
-    functionName: "releaseTokens",
+    functionName: "settle",
     account,
     args: [purchaseIdBytes32, buyer, tokenAmount],
     ...(nonce !== undefined ? { nonce } : {}),
@@ -197,8 +224,7 @@ export async function settleDngtPurchase({
   /*
    * BROADCAST
    *
-   * The important change is that the transaction hash is obtained
-   * and persisted immediately before we wait for mining.
+   * Persist the transaction hash immediately after broadcast.
    */
   const transactionHash = await walletClient.writeContract(request);
 
@@ -207,7 +233,7 @@ export async function settleDngtPurchase({
   }
 
   /*
-   * Only after the hash has been persisted do we wait for mining.
+   * Only wait for confirmation after the hash has been persisted.
    */
   const receipt = await publicClient.waitForTransactionReceipt({
     hash: transactionHash,
@@ -215,7 +241,7 @@ export async function settleDngtPurchase({
 
   if (receipt.status !== "success") {
     throw new Error(
-      `DNGT settlement transaction failed: ${transactionHash}`,
+      `DNGT sale transaction failed: ${transactionHash}`,
     );
   }
 

@@ -202,7 +202,10 @@ export function useDngtAccess() {
           .insert({
             user_id: currentUser.id,
             address: normalizedAddress,
-            network: "base-sepolia",
+            network:
+              process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet"
+                ? "base"
+                : "base-sepolia",
             is_primary: true,
           });
 
@@ -220,9 +223,9 @@ export function useDngtAccess() {
         if (cancelled) return;
 
         console.error(
-          "[DNGT] Failed to persist wallet:",
-          error,
-        );
+  "[DNGT] Failed to persist wallet:",
+  JSON.stringify(error, null, 2),
+);
       }
     }
 

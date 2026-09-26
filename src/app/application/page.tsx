@@ -17,6 +17,9 @@ import {
   ShoppingBag,
   Sparkles,
   X,
+  AlertTriangle,
+  Check,
+  Copy,
 } from "lucide-react";
 
 import { appKit } from "@/lib/web3/appkit";
@@ -120,6 +123,11 @@ const USDC_ABI = [
 
 const TOKEN_PRICE_NGN = 5.25;
 
+const DNGT_PAYMENT_NETWORK = "Base Mainnet";
+const DNGT_PAYMENT_TOKEN = "USDC — USD Coin";
+const DNGT_USDC_ADDRESS =
+  "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+
 /*
  * The primary-sale minimum is ₦5.25.
  * The USDC minimum is the live USD equivalent.
@@ -209,6 +217,9 @@ export default function ApplicationPage() {
 
   const [notice, setNotice] =
     useState("");
+
+  const [copiedUsdcAddress, setCopiedUsdcAddress] =
+    useState(false);
 
   const [paymentComplete, setPaymentComplete] =
     useState(false);
@@ -392,6 +403,19 @@ const canContinue =
     address,
     quote,
   ]);
+
+  async function copyUsdcAddress() {
+    try {
+      await navigator.clipboard.writeText(DNGT_USDC_ADDRESS);
+      setCopiedUsdcAddress(true);
+      window.setTimeout(
+        () => setCopiedUsdcAddress(false),
+        1800,
+      );
+    } catch {
+      setCopiedUsdcAddress(false);
+    }
+  }
 
   function handleModeChange(
     mode: InputMode,
@@ -1099,6 +1123,85 @@ console.log(
                 </div>
               </div>
 
+              {/* PAYMENT REQUIREMENTS */}
+              <div className="mt-5 border-2 border-[#F5E900] bg-[#F5E900]/20 p-4 md:p-5">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 shrink-0">
+                    <AlertTriangle
+                      size={18}
+                      strokeWidth={2.5}
+                      className="text-[#003B73]"
+                    />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#003B73]">
+                      PAY WITH USDC ON BASE MAINNET
+                    </p>
+
+                    <p className="mt-1 text-[9px] font-bold leading-4 text-[#003B73]/65">
+                      Your wallet payment must use the exact network and token below.
+                      Sending USDC on another network may result in a failed or
+                      unrecoverable payment.
+                    </p>
+
+                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      <div className="border border-[#003B73]/10 bg-white px-3 py-3">
+                        <p className="text-[7px] font-black uppercase tracking-[0.14em] text-[#003B73]/35">
+                          NETWORK
+                        </p>
+                        <p className="mt-1 text-[10px] font-black uppercase text-[#003B73]">
+                          {DNGT_PAYMENT_NETWORK}
+                        </p>
+                      </div>
+
+                      <div className="border border-[#003B73]/10 bg-white px-3 py-3">
+                        <p className="text-[7px] font-black uppercase tracking-[0.14em] text-[#003B73]/35">
+                          PAYMENT TOKEN
+                        </p>
+                        <p className="mt-1 text-[10px] font-black uppercase text-[#003B73]">
+                          {DNGT_PAYMENT_TOKEN}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 border border-[#003B73]/10 bg-white px-3 py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-[7px] font-black uppercase tracking-[0.14em] text-[#003B73]/35">
+                          USDC CONTRACT
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={copyUsdcAddress}
+                          className="flex shrink-0 items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.08em] text-[#0057A8]"
+                        >
+                          {copiedUsdcAddress ? (
+                            <>
+                              <Check size={12} />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} />
+                              Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <p className="mt-1 break-all font-mono text-[8px] font-bold text-[#003B73]">
+                        {DNGT_USDC_ADDRESS}
+                      </p>
+                    </div>
+
+                    <p className="mt-3 text-[8px] font-black uppercase leading-4 tracking-[0.06em] text-[#003B73]">
+                      DO NOT SEND USDC FROM ETHEREUM, ARBITRUM, SOLANA, OR ANY OTHER NETWORK.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               <div className="mt-7 flex min-w-0 items-end gap-3">
                 <span className="shrink-0 text-3xl font-black md:text-4xl">
                   {inputMode === "NGN"
@@ -1410,6 +1513,78 @@ console.log(
                 </div>
               </div>
 
+              {/* PAYMENT REQUIREMENTS */}
+              <div className="mt-6 border-2 border-[#F5E900] bg-[#F5E900]/20 p-4">
+                <div className="flex items-start gap-3">
+                  <AlertTriangle
+                    size={17}
+                    strokeWidth={2.5}
+                    className="mt-0.5 shrink-0 text-[#003B73]"
+                  />
+
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#003B73]">
+                      PAYMENT MUST USE BASE MAINNET USDC
+                    </p>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <div className="border border-[#003B73]/10 bg-white px-3 py-2.5">
+                        <p className="text-[7px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                          NETWORK
+                        </p>
+                        <p className="mt-1 text-[9px] font-black uppercase">
+                          {DNGT_PAYMENT_NETWORK}
+                        </p>
+                      </div>
+
+                      <div className="border border-[#003B73]/10 bg-white px-3 py-2.5">
+                        <p className="text-[7px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                          TOKEN
+                        </p>
+                        <p className="mt-1 text-[9px] font-black uppercase">
+                          USDC
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 border border-[#003B73]/10 bg-white px-3 py-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-[7px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                          USDC CONTRACT
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={copyUsdcAddress}
+                          className="flex shrink-0 items-center gap-1 text-[7px] font-black uppercase tracking-[0.08em] text-[#0057A8]"
+                        >
+                          {copiedUsdcAddress ? (
+                            <>
+                              <Check size={11} />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={11} />
+                              Copy
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <p className="mt-1 break-all font-mono text-[7px] font-bold text-[#003B73]">
+                        {DNGT_USDC_ADDRESS}
+                      </p>
+                    </div>
+
+                    <p className="mt-2 text-[7px] font-black uppercase leading-4 tracking-[0.05em] text-[#003B73]/65">
+                      Only Base Mainnet USDC is accepted. Do not use Ethereum,
+                      Arbitrum, Solana, or another network.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
               {/* PAYMENT WALLET */}
               <div className="mt-6">
                 <p className="mb-2 text-[9px] font-black uppercase tracking-[0.18em] text-[#003B73]/35">
@@ -1475,7 +1650,7 @@ console.log(
                       </p>
 
                       <p className="mt-1 text-[8px] font-black uppercase tracking-[0.15em] text-[#0057A8]">
-                        {dngtChain.name}
+                        Network: {dngtChain.name}
                       </p>
                     </div>
 

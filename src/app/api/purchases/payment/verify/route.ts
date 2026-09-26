@@ -34,7 +34,7 @@ function formatUsdcAmount(raw: bigint): string {
 
 function getChainConfig() {
   const isMainnet =
-    process.env.NEXT_PUBLIC_DNGT_CHAIN === "base";
+  process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet";
 
   return {
     isMainnet,

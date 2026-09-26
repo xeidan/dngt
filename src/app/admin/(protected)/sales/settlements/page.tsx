@@ -170,7 +170,7 @@ export default async function AdminSettlementsPage() {
                   <td className="px-5 py-5">
                     {purchase.dngt_settlement_tx_hash ? (
                       <a
-                        href={`https://sepolia.basescan.org/tx/${purchase.dngt_settlement_tx_hash}`}
+                        href={`${process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet" ? "https://basescan.org/tx" : "https://sepolia.basescan.org/tx"}/${purchase.dngt_settlement_tx_hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-mono text-[9px] text-[#003B73] underline"

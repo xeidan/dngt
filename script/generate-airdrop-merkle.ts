@@ -37,7 +37,7 @@ const supabase = createClient(
  * DO NOT replace this with Campaign 0.
  */
 const CAMPAIGN_ID =
-  "5f78f5cd-86df-4774-ba4f-a1b28a7646f0";
+  "bd5fb4d3-05d3-406c-a79f-08d21f8826c3";
 
 const TOKEN_DECIMALS = 18;
 const TOKEN_SCALE = BigInt(10) ** BigInt(18);

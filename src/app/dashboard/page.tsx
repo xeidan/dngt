@@ -146,7 +146,7 @@ function settlementTone(status: string) {
 
 function explorerUrl(txHash: string) {
   const chain = process.env.NEXT_PUBLIC_DNGT_CHAIN;
-  return chain === "base"
+  return chain === "base-mainnet"
     ? `https://basescan.org/tx/${txHash}`
     : `https://sepolia.basescan.org/tx/${txHash}`;
 }
@@ -902,7 +902,7 @@ function TransactionModal({
               />
               <DetailRow
                 label="Network"
-                value={process.env.NEXT_PUBLIC_DNGT_CHAIN === "base" ? "Base" : "Base Sepolia"}
+                value={process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet" ? "Base" : "Base Sepolia"}
               />
             </div>
           </div>

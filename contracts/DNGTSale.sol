@@ -8,27 +8,26 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 interface IDNGTToken {
     function releaseSaleTokens(address buyer, uint256 amount) external;
-
     function balanceOf(address account) external view returns (uint256);
 }
 
 contract DNGTSale is AccessControl, Pausable, ReentrancyGuard {
     bytes32 public constant SALE_ADMIN_ROLE = keccak256("SALE_ADMIN_ROLE");
+    bytes32 public constant SETTLEMENT_ROLE = keccak256("SETTLEMENT_ROLE");
 
     uint256 public constant SALE_ALLOCATION = 2_050_000_000 ether;
-
     uint256 public constant USDC_DECIMALS = 6;
 
     IDNGTToken public immutable dngtToken;
     IERC20 public immutable usdc;
 
+    address public immutable paymentWallet;
     address public immutable liquidityManager;
     address public immutable treasurySafe;
 
     // USDC required for 1 DNGT.
     // Example:
-    // 0.00375 USDC = 3750
-    // because USDC has 6 decimals.
+    // 0.00375 USDC = 3750 USDC base units.
     uint256 public immutable pricePerDNGT;
 
     uint256 public totalReleased;
@@ -58,21 +57,28 @@ contract DNGTSale is AccessControl, Pausable, ReentrancyGuard {
     );
 
     event SalePaused(address indexed account);
-
     event SaleUnpaused(address indexed account);
 
     constructor(
         address admin,
         address saleAdmin,
+        address settlementSigner,
         address dngtToken_,
         address usdc_,
+        address paymentWallet_,
         address liquidityManager_,
         address treasurySafe_,
         uint256 pricePerDNGT_
     ) {
         if (
-            admin == address(0) || saleAdmin == address(0) || dngtToken_ == address(0) || usdc_ == address(0)
-                || liquidityManager_ == address(0) || treasurySafe_ == address(0)
+            admin == address(0) ||
+            saleAdmin == address(0) ||
+            settlementSigner == address(0) ||
+            dngtToken_ == address(0) ||
+            usdc_ == address(0) ||
+            paymentWallet_ == address(0) ||
+            liquidityManager_ == address(0) ||
+            treasurySafe_ == address(0)
         ) {
             revert ZeroAddress();
         }
@@ -84,27 +90,36 @@ contract DNGTSale is AccessControl, Pausable, ReentrancyGuard {
         dngtToken = IDNGTToken(dngtToken_);
         usdc = IERC20(usdc_);
 
+        paymentWallet = paymentWallet_;
         liquidityManager = liquidityManager_;
         treasurySafe = treasurySafe_;
         pricePerDNGT = pricePerDNGT_;
 
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(SALE_ADMIN_ROLE, saleAdmin);
+        _grantRole(SETTLEMENT_ROLE, settlementSigner);
     }
 
     /**
-     * @notice Buy DNGT with USDC.
+     * @notice Settle a verified off-chain payment.
      *
-     * The buyer must first approve this contract
-     * to spend the required USDC.
+     * The buyer has already paid USDC to paymentWallet.
      *
-     * USDC is immediately split:
+     * This function pulls the required USDC from paymentWallet
+     * using the allowance previously granted to this contract.
+     *
+     * USDC:
      * 50% -> Liquidity Manager
      * 50% -> Treasury Safe
      *
-     * DNGT is immediately released to the buyer.
+     * DNGT:
+     * Sale Contract -> Buyer
      */
-    function buy(bytes32 purchaseId, address buyer, uint256 dngtAmount) external nonReentrant whenNotPaused {
+    function settle(
+        bytes32 purchaseId,
+        address buyer,
+        uint256 dngtAmount
+    ) external onlyRole(SETTLEMENT_ROLE) nonReentrant whenNotPaused {
         if (purchaseId == bytes32(0)) {
             revert InvalidPurchaseId();
         }
@@ -138,61 +153,101 @@ contract DNGTSale is AccessControl, Pausable, ReentrancyGuard {
         uint256 liquidityAmount = usdcAmount / 2;
         uint256 treasuryAmount = usdcAmount - liquidityAmount;
 
+        // Mark the purchase before external calls.
         settledPurchases[purchaseId] = true;
+
         totalReleased += dngtAmount;
         totalUSDCReceived += usdcAmount;
 
-        if (!usdc.transferFrom(msg.sender, liquidityManager, liquidityAmount)) {
+        // Pull USDC from the payment wallet.
+        if (
+            !usdc.transferFrom(
+                paymentWallet,
+                liquidityManager,
+                liquidityAmount
+            )
+        ) {
             revert PaymentFailed();
         }
 
-        if (!usdc.transferFrom(msg.sender, treasurySafe, treasuryAmount)) {
+        if (
+            !usdc.transferFrom(
+                paymentWallet,
+                treasurySafe,
+                treasuryAmount
+            )
+        ) {
             revert PaymentFailed();
         }
 
+        // Release DNGT from this Sale contract to the buyer.
         try dngtToken.releaseSaleTokens(buyer, dngtAmount) {
-        // Successful release.
-        }
-        catch {
+            // Successful release.
+        } catch {
             revert TokenReleaseFailed();
         }
 
-        emit TokensPurchased(purchaseId, buyer, dngtAmount, usdcAmount, liquidityAmount, treasuryAmount);
+        emit TokensPurchased(
+            purchaseId,
+            buyer,
+            dngtAmount,
+            usdcAmount,
+            liquidityAmount,
+            treasuryAmount
+        );
     }
 
     /**
      * @notice Calculate the USDC cost of a DNGT amount.
      */
-    function quote(uint256 dngtAmount) external view returns (uint256) {
+    function quote(uint256 dngtAmount)
+        external
+        view
+        returns (uint256)
+    {
         return _calculateUSDCAmount(dngtAmount);
     }
 
     /**
      * @notice Remaining DNGT available for sale.
      */
-    function remainingSaleTokens() external view returns (uint256) {
+    function remainingSaleTokens()
+        external
+        view
+        returns (uint256)
+    {
         return SALE_ALLOCATION - totalReleased;
     }
 
     /**
-     * @notice Pause new purchases.
+     * @notice Pause new settlements.
      */
-    function pause() external onlyRole(SALE_ADMIN_ROLE) {
+    function pause()
+        external
+        onlyRole(SALE_ADMIN_ROLE)
+    {
         _pause();
 
         emit SalePaused(msg.sender);
     }
 
     /**
-     * @notice Resume purchases.
+     * @notice Resume settlements.
      */
-    function unpause() external onlyRole(SALE_ADMIN_ROLE) {
+    function unpause()
+        external
+        onlyRole(SALE_ADMIN_ROLE)
+    {
         _unpause();
 
         emit SaleUnpaused(msg.sender);
     }
 
-    function _calculateUSDCAmount(uint256 dngtAmount) internal view returns (uint256) {
+    function _calculateUSDCAmount(uint256 dngtAmount)
+        internal
+        view
+        returns (uint256)
+    {
         return (dngtAmount * pricePerDNGT) / 1 ether;
     }
 }

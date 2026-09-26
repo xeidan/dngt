@@ -2,7 +2,7 @@ import { base, baseSepolia } from "wagmi/chains";
 import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 
 export const useMainnet =
-  process.env.NEXT_PUBLIC_DNGT_CHAIN === "base";
+  process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet";
 
 export const dngtChain = useMainnet
   ? base
