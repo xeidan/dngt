@@ -6,7 +6,7 @@ import { Web3Provider } from "@/components/providers/web3-provider";
 export const metadata: Metadata = {
   title: "DNGT — The Meme IPO | Presale",
   description:
-  "DNGT — The Meme IPO. An independent digital asset concept inspired by the Dangote Refinery IPO. The DNGT presale is now live at $0.00375 per token. Trading opens October 13, 2026.",
+  "DNGT — The Meme IPO. An independent digital asset concept inspired by the Dangote Refinery IPO. The DNGT presale is now live at ₦5.25 per token. Trading opens October 13, 2026.",
   keywords: [
     "DNGT",
     "DNGT token",
