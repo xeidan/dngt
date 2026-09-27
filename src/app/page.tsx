@@ -27,6 +27,9 @@ import {
 
 const TOTAL_SUPPLY = 4_100_000_000;
 
+// Initial supply. Unsold presale tokens are burned after the presale.
+
+
 const PRIMARY_SALE = 2_050_000_000; // 50%
 const LIQUIDITY = 615_000_000; // 15%
 const COMMUNITY = 410_000_000; // 10%
@@ -46,12 +49,12 @@ const PRIMARY_SALE_VALUE =
 
 const tickerItems = [
   "$DNGT",
-  "THE INTERNET GOES PUBLIC",
+  "DANGOTE MADE A REFINERY. WE MADE A MEME",
   "4.1B TOKENS",
-  "₦5.25 PRIMARY PRICE",
+  "₦5.25 EACH",
   "2.05B PRIMARY SALE",
-  "LOCKED UNTIL OCTOBER 13",
-  "TRADING OPENS OCTOBER 13",
+  "LAUNCH STARTS OCTOBER 13",
+  "UNLOCKS START OCTOBER 13",
   "NIGERIA",
   "INTERNET-NATIVE",
 ];
@@ -529,11 +532,11 @@ useEffect(() => {
                 className="mt-6 text-[clamp(2.5rem,4.5vw,5rem)] font-black uppercase leading-[0.8] tracking-[-0.08em] text-white"
                 >
 
-                WE&apos;RE
+                WE MADE IT
                 <br />
 
                 <span className="text-[#F5E900]">
-                    GOING MEME.
+                    A MEME.
                 </span>
 
                 </h2>
@@ -570,13 +573,13 @@ useEffect(() => {
 
                 <span className="h-2 w-2 animate-pulse bg-[#F5E900]" />
 
-                $DNGT AVAILABLE NOW
+                $DNGT PRESALE IS LIVE
 
                 <span className="text-white/40">
                     /
                 </span>
 
-                HURRY BEFORE YOU HEAR SOLD!
+                BUY BEFORE THE TOKENS GET SHY.
 
                 </div>
 
@@ -627,7 +630,7 @@ useEffect(() => {
                 <div className="px-8 py-6">
 
                 <div className="text-[8px] font-black tracking-[0.2em] text-white/50">
-                    TOTAL SUPPLY
+                    INITIAL SUPPLY
                 </div>
 
                 <div className="mt-2 text-3xl font-black">
@@ -706,11 +709,11 @@ useEffect(() => {
                 className="mt-5 text-[clamp(2.3rem,10vw,4rem)] font-black uppercase leading-[0.78] tracking-[-0.08em] text-white"
                 >
 
-                WE&apos;RE
+                WE MADE IT
                 <br />
 
                 <span className="text-[#F5E900]">
-                    GOING MEME.
+                    A MEME.
                 </span>
 
                 </h2>
@@ -747,7 +750,7 @@ useEffect(() => {
 
                 <span className="h-1.5 w-1.5 animate-pulse bg-[#F5E900]" />
 
-                $DNGT AVAILABLE NOW
+                $DNGT PRESALE IS LIVE
 
                 <span className="text-white/40">
                     /
@@ -761,8 +764,8 @@ useEffect(() => {
 
                 <p className="mt-4 max-w-[390px] text-[12px] font-medium leading-5 text-white/55">
 
-                Buy at ₦5.25. Get your tokens immediately.
-                Trading opens October 13.
+                Buy at ₦5.25. Your DNGT is sent to your wallet after payment.
+                Unlocks begin October 13.
 
                 </p>
 
@@ -808,7 +811,7 @@ useEffect(() => {
                 <div className="py-4 pl-5">
 
                     <div className="text-[7px] font-black tracking-[0.18em] text-white/40">
-                    TOTAL SUPPLY
+                    INITIAL SUPPLY
                     </div>
 
                     <div className="mt-1 text-2xl font-black">
@@ -878,7 +881,7 @@ useEffect(() => {
                 <div className="flex items-center gap-2.5 text-[8px] font-black tracking-[0.18em] sm:gap-3 sm:text-[9px] sm:tracking-[0.2em]">
                 <Clock3 size={14} />
 
-                TRADING OPENS
+                LAUNCH / UNLOCKS
                 </div>
 
                 <h2 className="mt-2.5 text-3xl font-black uppercase leading-[0.9] tracking-[-0.05em] sm:mt-3 sm:text-4xl md:text-5xl">
@@ -892,9 +895,8 @@ useEffect(() => {
 
                 <p className="mt-3 max-w-md text-[11px] font-bold leading-5 text-[#003B73]/55 sm:text-xs sm:leading-6">
 
-                $DNGT tokens are issued when you buy.
-                They remain locked until October 13, when
-                transferability and trading open.
+                Your DNGT is sent to your wallet after payment.
+                Presale tokens unlock in four parts starting October 13.
 
                 </p>
 
@@ -910,7 +912,7 @@ useEffect(() => {
                 <div className="mb-4 flex items-center justify-between gap-3 sm:mb-5">
 
                 <span className="text-[7px] font-black tracking-[0.16em] text-[#003B73]/45 sm:text-[8px] sm:tracking-[0.2em]">
-                    TRADING OPENS IN
+                    LAUNCH / UNLOCKS IN
                 </span>
 
                 <span className="whitespace-nowrap text-[7px] font-black tracking-[0.12em] text-[#003B73]/40 sm:text-[8px] sm:tracking-[0.16em]">
@@ -1016,17 +1018,17 @@ useEffect(() => {
         >
 
           <p className="text-xl font-black leading-[1.05] tracking-[-0.03em] sm:text-2xl">
-            The IPO is real.
+            Dangote built a refinery.
             <br />
-            The internet reaction is real.
+            We built a meme.
             <br />
-            So we made a token out of it.
+            Everyone has their talents.
           </p>
 
           <p className="mt-5 text-sm font-medium leading-6 text-black/50 sm:text-base sm:leading-7">
             $DNGT is an independent meme token inspired by
-            the energy, conversation and culture surrounding
-            the Dangote Refinery IPO.
+            the Dangote Refinery IPO and Nigerian internet culture.
+            It is not Dangote stock. Obviously.
           </p>
 
         </div>
@@ -1046,11 +1048,11 @@ useEffect(() => {
           </div>
 
           <p className="mt-3 text-sm font-black uppercase leading-6 tracking-[-0.02em] sm:text-base">
-            TAKE THE MOMENT.
+            DANGOTE BUILT A REFINERY.
             <br />
-            TURN IT INTO INTERNET CULTURE.
+            WE BUILT A MEME.
             <br />
-            LET PEOPLE PARTICIPATE.
+            NOW THE INTERNET CAN PLAY.
           </p>
 
         </div>
@@ -1302,9 +1304,9 @@ useEffect(() => {
           </div>
 
           <p className="mt-3 max-w-5xl text-2xl font-black uppercase leading-[0.95] tracking-[-0.05em] sm:text-3xl md:text-4xl">
-            $DNGT IS THE INTERNET&apos;S MEME
+            DANGOTE BUILT A REFINERY.
             <br className="hidden md:block" />
-            VERSION OF THE IPO MOMENT.
+            WE BUILT A MEME.
           </p>
 
         </div>
@@ -1367,7 +1369,9 @@ useEffect(() => {
       >
         Simple.
         <br />
-        Buy $DNGT. Get your tokens. Wait until October 13.
+        Create an account. Verify your email. Connect your wallet. Buy DNGT.
+        <br />
+        Then wait for your unlocks.
       </p>
 
     </div>
@@ -1412,8 +1416,8 @@ useEffect(() => {
           </h3>
 
           <p className="mt-4 max-w-sm text-sm leading-6 text-white/55">
-            Buy $DNGT at the fixed primary price of
-            ₦5.25 per token.
+            Create your account, verify your email, connect your wallet and buy DNGT
+            at the primary price of ₦5.25 per token.
           </p>
 
         </div>
@@ -1463,8 +1467,8 @@ useEffect(() => {
           </h3>
 
           <p className="mt-4 max-w-sm text-sm leading-6 text-black/50">
-            Your $DNGT is issued to your wallet
-            immediately after purchase.
+            After your USDC payment is confirmed, your DNGT is sent
+            straight to the wallet you connected.
           </p>
 
         </div>
@@ -1514,8 +1518,8 @@ useEffect(() => {
           </h3>
 
           <p className="mt-4 max-w-sm text-sm leading-6 text-[#003B73]/60">
-            Your tokens remain locked until October 13.
-            Then transferability and trading open.
+            Your presale DNGT unlocks in four parts: 25% on October 13,
+            then 25% each month for the next three months.
           </p>
 
         </div>
@@ -1523,7 +1527,7 @@ useEffect(() => {
         <div className="mt-10 border-t border-[#003B73]/15 pt-5">
 
           <div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/40">
-            TRADING OPENS
+            LAUNCH / UNLOCKS
           </div>
 
           <div className="mt-2 text-3xl font-black">
@@ -1556,7 +1560,25 @@ useEffect(() => {
 
           <div className="mt-4 text-xl font-black uppercase leading-tight tracking-[-0.04em] sm:text-2xl md:text-4xl">
 
-            <span>PAY.</span>
+            <span>CREATE ACCOUNT.</span>
+
+            <span className="mx-2 text-white/20 md:mx-3">
+              →
+            </span>
+
+            <span>VERIFY EMAIL.</span>
+
+            <span className="mx-2 text-white/20 md:mx-3">
+              →
+            </span>
+
+            <span>CONNECT WALLET.</span>
+
+            <span className="mx-2 text-white/20 md:mx-3">
+              →
+            </span>
+
+            <span>BUY.</span>
 
             <span className="mx-2 text-white/20 md:mx-3">
               →
@@ -1575,7 +1597,7 @@ useEffect(() => {
           </div>
 
           <div className="mt-3 text-[8px] font-black tracking-[0.16em] text-white/30">
-            TRADING OPENS OCTOBER 13
+            LAUNCH / UNLOCKS OCTOBER 13
           </div>
 
         </div>
@@ -1641,7 +1663,7 @@ useEffect(() => {
           TOKEN.
           <br />
           <span className="text-[#F5E900]">
-            4.1B.
+            4.1B INITIAL.
           </span>
         </h2>
 
@@ -1649,13 +1671,13 @@ useEffect(() => {
           data-reveal
           className="mt-7 max-w-md text-sm font-medium leading-6 text-white/55 sm:text-base sm:leading-7"
         >
-          $DNGT is the meme token behind the
-          DNGT Meme IPO. The total supply is fixed
-          at 4.1 billion tokens.
+          $DNGT is an independent meme token inspired by
+          the Dangote IPO moment. The project starts with
+          4.1 billion tokens. Unsold presale tokens are burned.
         </p>
 
 
-        {/* FIXED SUPPLY */}
+        {/* INITIAL SUPPLY */}
 
         <div
           data-reveal
@@ -1663,7 +1685,7 @@ useEffect(() => {
         >
 
           <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-            TOTAL SUPPLY
+            INITIAL SUPPLY
           </div>
 
           <div className="mt-2 text-2xl font-black sm:text-3xl">
@@ -1707,7 +1729,7 @@ useEffect(() => {
           </div>
 
           <div className="shrink-0 border border-[#003B73]/10 px-2.5 py-2 text-[7px] font-black tracking-[0.14em] sm:px-3 sm:text-[8px]">
-            FIXED SUPPLY
+            INITIAL SUPPLY
           </div>
 
         </div>
@@ -1762,13 +1784,13 @@ useEffect(() => {
               </div>
 
               <div className="mt-2 text-xl font-black tracking-[-0.04em] sm:text-2xl">
-                100% OF SUPPLY
+                INITIAL ALLOCATION
               </div>
 
             </div>
 
             <div className="shrink-0 text-[7px] font-black tracking-[0.15em] text-[#003B73]/30 sm:text-[8px]">
-              4.1B TOTAL
+              4.1B INITIAL
             </div>
 
           </div>
@@ -1837,8 +1859,8 @@ useEffect(() => {
           </div>
 
           <p className="mt-3 text-sm font-medium leading-6 text-black/45">
-            2.05B $DNGT is available through the
-            primary sale at ₦5.25 per token.
+            2.05B DNGT is available through the primary sale at ₦5.25 each.
+            Unsold presale tokens are burned after the presale.
           </p>
 
         </div>
@@ -1862,14 +1884,14 @@ useEffect(() => {
         <div>
 
           <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-            FIXED SUPPLY
+            INITIAL SUPPLY
           </div>
 
           <p className="mt-3 max-w-2xl text-xl font-black uppercase leading-tight tracking-[-0.05em] sm:text-2xl md:text-3xl">
-            4.1B IS THE LIMIT.
+            4.1B IS THE START.
             <br />
             <span className="text-[#F5E900]">
-              NO MORE TOKENS.
+              UNSOLD PRESALE IS BURNED.
             </span>
           </p>
 
@@ -1941,8 +1963,8 @@ useEffect(() => {
         </p>
 
         <p className="mt-4 text-sm font-medium leading-6 text-[#003B73]/55 sm:text-base sm:leading-7">
-          Join the people building the culture around
-          $DNGT. Participate in the airdrop. Get the merch.
+          Come for the memes. Stay because you are already here.
+          Earn Chairs, take part in community campaigns and get the merch.
         </p>
 
       </div>
@@ -2052,9 +2074,9 @@ useEffect(() => {
           </h3>
 
           <p className="mt-4 text-sm leading-6 text-black/50">
-            Community rewards are part of the DNGT
-            ecosystem. Eligibility and claim details
-            will be announced through official channels.
+            The Genesis community campaign uses Chairs.
+            The amount each person gets depends on the campaign ratio
+            set for that campaign. No single user gets the whole pool.
           </p>
 
         </div>
@@ -2203,13 +2225,12 @@ useEffect(() => {
         className="max-w-md lg:pb-3"
       >
         <p className="text-xl font-black leading-tight tracking-[-0.03em] sm:text-2xl">
-          Connect your wallet. Buy at ₦5.25. Get your tokens.
+          Create an account. Verify your email. Connect your wallet. Buy at ₦5.25.
         </p>
 
         <p className="mt-4 text-sm leading-6 text-white/55 sm:text-base sm:leading-7">
-          Your $DNGT is issued immediately after purchase and
-          remains locked until October 13, 2026, when transferability
-          and trading open.
+          After your USDC payment is confirmed, your DNGT is sent to your wallet.
+          Presale tokens unlock 25% on October 13, then 25% each month for three months.
         </p>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -2327,16 +2348,16 @@ useEffect(() => {
             </p>
 
             <p className="text-sm font-medium leading-6 text-black/50">
-              The ₦5.25 primary price, 4.1 billion token supply,
-              token allocation and treasury structure shown on this
-              website describe the current DNGT project structure.
+              The ₦5.25 primary price and the allocation shown on this website
+              describe the current DNGT project structure. The 4.1B figure is the
+              initial supply because unsold presale tokens are burned after the presale.
             </p>
 
             <p className="text-sm font-medium leading-6 text-black/50">
-              Primary-sale tokens are issued to purchasers after
-              payment and remain non-transferable until October 13,
-              2026. Trading and secondary-market pricing are separate
-              from the primary sale.
+              Primary-sale tokens are sent to the buyer’s connected wallet after
+              payment is confirmed. Presale unlocks are 25% at TGE on October 13,
+              then 25% one month later, 25% another month later, and the final 25%
+              the following month.
             </p>
 
             <p className="text-sm font-medium leading-6 text-black/50">
@@ -2438,11 +2459,15 @@ useEffect(() => {
         <div className="max-w-xs text-[9px] font-black uppercase leading-5 tracking-[0.12em] text-white/30 md:text-right">
           BUY.
           <br />
-          GET $DNGT.
+          CONNECT WALLET.
+
+            <span>BUY.</span>
+
+            <span>GET $DNGT.</span>
           <br />
           WAIT.
           <br />
-          TRADING OPENS OCTOBER 13.
+          LAUNCH / UNLOCKS OCTOBER 13.
         </div>
 
       </div>
@@ -2468,9 +2493,9 @@ useEffect(() => {
         />
 
         <p className="mt-5 max-w-sm text-[9px] font-black uppercase leading-5 tracking-[0.1em] text-white/30">
-          THE INTERNET GETS AN IPO.
+          DANGOTE BUILT A REFINERY.
           <br />
-          WE TURNED IT INTO A MEME.
+          WE BUILT A MEME.
         </p>
 
 
