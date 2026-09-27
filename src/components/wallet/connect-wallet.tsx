@@ -92,6 +92,16 @@ export function ConnectWallet() {
           return;
         }
 
+        const {
+  data: { session },
+} = await supabase.auth.getSession();
+
+console.log("[DNGT] Wallet save auth:", {
+  userId: user.id,
+  sessionUserId: session?.user?.id ?? null,
+  hasSession: !!session,
+});
+
         if (!address) {
           return;
         }

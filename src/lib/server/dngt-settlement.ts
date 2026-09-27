@@ -6,7 +6,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
-import { base, baseSepolia } from "viem/chains";
+import { base } from "viem/chains";
 import { privateKeyToAccount } from "viem/accounts";
 
 const DNGT_SALE_ABI = parseAbi([
@@ -16,43 +16,17 @@ const DNGT_SALE_ABI = parseAbi([
 ]);
 
 function getChain() {
-  const chainName = process.env.NEXT_PUBLIC_DNGT_CHAIN;
-
-  if (chainName === "base-mainnet") {
-    return base;
-  }
-
-  if (chainName === "base-sepolia") {
-    return baseSepolia;
-  }
-
-  throw new Error(`Unsupported DNGT chain: ${chainName}`);
+  return base;
 }
 
 function getRpcUrl() {
-  const chainName = process.env.NEXT_PUBLIC_DNGT_CHAIN;
+  const url = process.env.BASE_MAINNET_RPC_URL;
 
-  if (chainName === "base-mainnet") {
-    const url = process.env.BASE_MAINNET_RPC_URL;
-
-    if (!url) {
-      throw new Error("BASE_MAINNET_RPC_URL is not configured");
-    }
-
-    return url;
+  if (!url) {
+    throw new Error("BASE_MAINNET_RPC_URL is not configured");
   }
 
-  if (chainName === "base-sepolia") {
-    const url = process.env.BASE_SEPOLIA_RPC_URL;
-
-    if (!url) {
-      throw new Error("BASE_SEPOLIA_RPC_URL is not configured");
-    }
-
-    return url;
-  }
-
-  throw new Error(`Unsupported DNGT chain: ${chainName}`);
+  return url;
 }
 
 function getSaleAddress(): Address {

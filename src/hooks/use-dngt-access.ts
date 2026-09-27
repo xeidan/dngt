@@ -89,7 +89,16 @@ export function useDngtAccess() {
    * ============================================================
    */
 
-  useEffect(() => {
+useEffect(() => {
+    console.log("[DNGT] Wallet effect:", {
+      authLoading,
+      hasUser: !!user,
+      isConnected,
+      hasAddress: !!address,
+      chainId,
+      expectedChainId: dngtChain.id,
+    });
+
     if (
       authLoading ||
       !user ||
@@ -109,6 +118,16 @@ export function useDngtAccess() {
       try {
         const normalizedAddress =
           connectedAddress.toLowerCase();
+
+          const {
+  data: { session },
+} = await supabase.auth.getSession();
+
+console.log("[DNGT] Wallet persistence auth:", {
+  currentUserId: currentUser.id,
+  sessionUserId: session?.user?.id ?? null,
+  hasSession: !!session,
+});
 
         /*
          * --------------------------------------------------------
