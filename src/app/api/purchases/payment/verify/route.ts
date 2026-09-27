@@ -9,6 +9,7 @@ import {
 } from "viem";
 import { base, baseSepolia } from "viem/chains";
 
+import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +58,35 @@ export async function POST(request: Request) {
   );
 
   try {
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    if (authError) {
+      console.error("AUTH LOOKUP ERROR:", authError);
+      return NextResponse.json(
+        { error: "Unable to verify your account." },
+        { status: 401 },
+      );
+    }
+
+    if (!user) {
+      return NextResponse.json(
+        { error: "Create an account before buying DNGT." },
+        { status: 401 },
+      );
+    }
+
+    if (!user.email_confirmed_at) {
+      return NextResponse.json(
+        { error: "Verify your email before buying DNGT." },
+        { status: 403 },
+      );
+    }
+
     // --------------------------------------------------
     // 1. Parse request
     // --------------------------------------------------
@@ -231,11 +261,7 @@ export async function POST(request: Request) {
     // --------------------------------------------------
     // 7. Find payment session
     //
-    // IMPORTANT:
-    // No user_id filter.
-    //
-    // Wallet-only purchasers have:
-    // purchase_payments.user_id = NULL
+    // The payment must belong to the authenticated user.
     // --------------------------------------------------
 
     console.log(
@@ -263,6 +289,7 @@ export async function POST(request: Request) {
         `,
       )
       .eq("id", paymentId)
+      .eq("user_id", user.id)
       .maybeSingle();
 
     console.log(
@@ -483,10 +510,7 @@ export async function POST(request: Request) {
     // --------------------------------------------------
     // 13. Find purchase quote
     //
-    // IMPORTANT:
-    // No user_id filter.
-    //
-    // Quotes are public and can have user_id = NULL.
+    // The quote must belong to the authenticated user.
     // --------------------------------------------------
 
     console.log(
@@ -510,6 +534,7 @@ export async function POST(request: Request) {
         `,
       )
       .eq("id", payment.quote_id)
+      .eq("user_id", user.id)
       .maybeSingle();
 
     console.log(

@@ -1,5 +1,5 @@
+import { getDefaultConfig } from "@rainbow-me/rainbowkit";
 import { base } from "wagmi/chains";
-import { WagmiAdapter } from "@reown/appkit-adapter-wagmi";
 
 export const dngtChain = base;
 
@@ -18,9 +18,12 @@ if (!projectId) {
   );
 }
 
-export const REOWN_PROJECT_ID = projectId;
-
-export const wagmiAdapter = new WagmiAdapter({
-  networks: [dngtChain],
+export const wagmiConfig = getDefaultConfig({
+  appName: "DNGT",
+  appDescription: "The DNGT Meme IPO",
+  appUrl: "https://dngt.io",
+  appIcon: "https://dngt.io/dngt-icon.png",
   projectId,
+  chains: [dngtChain],
+  ssr: true,
 });

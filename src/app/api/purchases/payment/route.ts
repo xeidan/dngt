@@ -18,6 +18,24 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
 
   if (authError) {
     console.error("AUTH LOOKUP ERROR:", authError);
+    return NextResponse.json(
+      { error: "Unable to verify your account." },
+      { status: 401 },
+    );
+  }
+
+  if (!user) {
+    return NextResponse.json(
+      { error: "Create an account before buying DNGT." },
+      { status: 401 },
+    );
+  }
+
+  if (!user.email_confirmed_at) {
+    return NextResponse.json(
+      { error: "Verify your email before buying DNGT." },
+      { status: 403 },
+    );
   }
 
   const admin = createAdminClient();
@@ -125,11 +143,7 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
 
     // --------------------------------------------------
     // 5. Look up purchase quote
-    //
-    // IMPORTANT:
-    // Quotes are public.
-    // user_id may be NULL.
-    // We therefore ONLY use quote.id.
+    // The quote must belong to the authenticated user.
     // --------------------------------------------------
     console.log(
       "LOOKING UP PURCHASE QUOTE:",
@@ -212,6 +226,13 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
           quoteId,
         },
         { status: 404 },
+      );
+    }
+
+    if (quote.user_id !== user.id) {
+      return NextResponse.json(
+        { error: "This purchase quote belongs to another account." },
+        { status: 403 },
       );
     }
 
@@ -408,6 +429,7 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
         `
           id,
           quote_id,
+          user_id,
           status,
           wallet_address,
           expected_amount_usdc,
@@ -460,6 +482,13 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
     // 13. Existing payment session
     // --------------------------------------------------
     if (existingPayment) {
+      if (existingPayment.user_id !== user.id) {
+        return NextResponse.json(
+          { error: "This payment session belongs to another account." },
+          { status: 403 },
+        );
+      }
+
       console.log(
         "EXISTING PAYMENT SESSION FOUND:",
         {
@@ -585,13 +614,7 @@ console.log("AUTH USER EMAIL:", user?.email ?? null);
     } = await admin
       .from("purchase_payments")
       .insert({
-        /*
-         * Wallet-only purchase.
-         *
-         * This requires purchase_payments.user_id
-         * to allow NULL.
-         */
-        user_id: user?.id ?? null,
+        user_id: user.id,
         quote_id: quote.id,
         wallet_address: walletAddress,
         network,

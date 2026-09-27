@@ -33,6 +33,7 @@ import {
 
 import { dngtChain } from "@/lib/web3/config";
 import { parseUnits } from "viem";
+import { createClient } from "@/lib/supabase/client";
 import SiteHeader from "@/components/site/site-header";
 
 type InputMode = "NGN" | "USDC";
@@ -184,6 +185,8 @@ export default function ApplicationPage() {
   const [inputMode, setInputMode] =
     useState<InputMode>("NGN");
 
+  const supabase = useMemo(() => createClient(), []);
+
   const [inputValue, setInputValue] =
     useState("");
 
@@ -222,6 +225,9 @@ export default function ApplicationPage() {
     useState(false);
 
   const [paymentComplete, setPaymentComplete] =
+    useState(false);
+
+  const [showAuthPrompt, setShowAuthPrompt] =
     useState(false);
 
   const mounted = useSyncExternalStore(
@@ -464,9 +470,62 @@ const canContinue =
     setShowReview(false);
   }
 
-  async function handleGetStarted() {
-    if (!canContinue || quoteLoading) return;
+ async function handleGetStarted() {
+  if (!canContinue || quoteLoading) return;
 
+  setQuoteError("");
+  setPaymentError("");
+  setNotice("");
+
+  try {
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+
+    /*
+     * Supabase can return "Auth session missing!"
+     * when nobody is logged in.
+     *
+     * That is NOT a purchase error.
+     * It simply means the visitor needs to create
+     * an account or log in.
+     */
+    if (authError) {
+      const message = authError.message?.toLowerCase() ?? "";
+
+      if (message.includes("auth session missing")) {
+        setShowAuthPrompt(true);
+        return;
+      }
+
+      throw authError;
+    }
+
+    const next = encodeURIComponent("/application");
+
+    /*
+     * No account/session:
+     * show the Create Account / Login prompt.
+     */
+    if (!user) {
+      setShowAuthPrompt(true);
+      return;
+    }
+
+    /*
+     * Account exists but email is not verified:
+     * send them to login/verification.
+     */
+    if (!user.email_confirmed_at) {
+      window.location.href = `/login?verification=required&next=${next}`;
+      return;
+    }
+
+    /*
+     * Authenticated + verified.
+     * Continue with the normal purchase quote.
+     */
     setQuoteLoading(true);
     setQuoteError("");
     setPaymentError("");
@@ -476,196 +535,179 @@ const canContinue =
     setPaymentTxHash(undefined);
     verificationInFlight.current = false;
 
-    try {
-      const response = await fetch("/api/purchases/quote", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        credentials: "include",
-        body: JSON.stringify({
-          inputMode,
-          inputAmount: numericInput,
-        }),
-      });
+    const response = await fetch("/api/purchases/quote", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      credentials: "include",
+      body: JSON.stringify({
+        inputMode,
+        inputAmount: numericInput,
+      }),
+    });
 
-      const data: {
-        success?: boolean;
-        error?: string;
-        quote?: {
-          id: string;
-          quoteReference?: string;
-          quote_reference?: string;
-          inputMode?: InputMode;
-          input_mode?: InputMode;
-          inputAmount?: number | string;
-          input_amount?: number | string;
-          fxRateNgnPerUsdc?: number | string;
-          fx_rate_ngn_per_usdc?: number | string;
-          amountNgn?: number | string;
-          amount_ngn?: number | string;
-          amountUsdc?: number | string;
-          amount_usdc?: number | string;
-          tokenPriceNgn?: number | string;
-          token_price_ngn?: number | string;
-          tokenAmount?: number | string;
-          token_amount?: number | string;
-          expiresAt?: string;
-          expires_at?: string;
-          status?: string;
-        };
-      } = await response.json();
-
-      console.log("DNGT QUOTE RESPONSE:", data);
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || "Unable to create purchase quote.",
-        );
-      }
-
-      if (!data.quote) {
-        throw new Error("Purchase quote was not returned.");
-      }
-
-      const q = data.quote;
-
-      const normalizedQuote: PurchaseQuote = {
-        id: q.id,
-
-        quote_reference:
-          q.quote_reference ??
-          q.quoteReference ??
-          "",
-
-        input_mode:
-          q.input_mode ??
-          q.inputMode ??
-          inputMode,
-
-        input_amount: Number(
-          q.input_amount ??
-          q.inputAmount ??
-          0,
-        ),
-
-        fx_rate_ngn_per_usdc: Number(
-          q.fx_rate_ngn_per_usdc ??
-          q.fxRateNgnPerUsdc ??
-          0,
-        ),
-
-        amount_ngn: Number(
-          q.amount_ngn ??
-          q.amountNgn ??
-          0,
-        ),
-
-        amount_usdc: Number(
-          q.amount_usdc ??
-          q.amountUsdc ??
-          0,
-        ),
-
-        token_price_ngn: Number(
-          q.token_price_ngn ??
-          q.tokenPriceNgn ??
-          0,
-        ),
-
-        token_amount: Number(
-          q.token_amount ??
-          q.tokenAmount ??
-          0,
-        ),
-
-        expires_at:
-          q.expires_at ??
-          q.expiresAt ??
-          "",
-
-        status: q.status ?? "",
+    const data: {
+      success?: boolean;
+      error?: string;
+      quote?: {
+        id: string;
+        quoteReference?: string;
+        quote_reference?: string;
+        inputMode?: InputMode;
+        input_mode?: InputMode;
+        inputAmount?: number | string;
+        input_amount?: number | string;
+        fxRateNgnPerUsdc?: number | string;
+        fx_rate_ngn_per_usdc?: number | string;
+        amountNgn?: number | string;
+        amount_ngn?: number | string;
+        amountUsdc?: number | string;
+        amount_usdc?: number | string;
+        tokenPriceNgn?: number | string;
+        token_price_ngn?: number | string;
+        tokenAmount?: number | string;
+        token_amount?: number | string;
+        expiresAt?: string;
+        expires_at?: string;
+        status?: string;
       };
+    } = await response.json();
 
-      console.log(
-        "DNGT NORMALIZED QUOTE:",
-        normalizedQuote,
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Unable to create purchase quote.",
       );
-
-      const invalidFields: string[] = [];
-
-      if (!Number.isFinite(normalizedQuote.input_amount)) {
-        invalidFields.push("input_amount");
-      }
-
-      if (
-        !Number.isFinite(
-          normalizedQuote.fx_rate_ngn_per_usdc,
-        )
-      ) {
-        invalidFields.push(
-          "fx_rate_ngn_per_usdc",
-        );
-      }
-
-      if (!Number.isFinite(normalizedQuote.amount_ngn)) {
-        invalidFields.push("amount_ngn");
-      }
-
-      if (!Number.isFinite(normalizedQuote.amount_usdc)) {
-        invalidFields.push("amount_usdc");
-      }
-
-      if (
-        !Number.isFinite(
-          normalizedQuote.token_price_ngn,
-        )
-      ) {
-        invalidFields.push("token_price_ngn");
-      }
-
-      if (
-        !Number.isFinite(
-          normalizedQuote.token_amount,
-        )
-      ) {
-        invalidFields.push("token_amount");
-      }
-
-      if (invalidFields.length > 0) {
-        console.error(
-          "DNGT INVALID QUOTE FIELDS:",
-          invalidFields,
-          {
-            rawQuote: q,
-            normalizedQuote,
-          },
-        );
-
-        throw new Error(
-          `Purchase quote contains invalid numeric values: ${invalidFields.join(
-            ", ",
-          )}`,
-        );
-      }
-
-      setQuote(normalizedQuote);
-
-      if (isConnected && address) {
-        setShowReview(true);
-      } else {
-        await appKit.open();
-      }
-    } catch (error) {
-      setQuoteError(
-        error instanceof Error
-          ? error.message
-          : "Unable to create purchase quote.",
-      );
-    } finally {
-      setQuoteLoading(false);
     }
+
+    if (!data.quote) {
+      throw new Error("Purchase quote was not returned.");
+    }
+
+    const q = data.quote;
+
+    const normalizedQuote: PurchaseQuote = {
+      id: q.id,
+
+      quote_reference:
+        q.quote_reference ??
+        q.quoteReference ??
+        "",
+
+      input_mode:
+        q.input_mode ??
+        q.inputMode ??
+        inputMode,
+
+      input_amount: Number(
+        q.input_amount ??
+        q.inputAmount ??
+        0,
+      ),
+
+      fx_rate_ngn_per_usdc: Number(
+        q.fx_rate_ngn_per_usdc ??
+        q.fxRateNgnPerUsdc ??
+        0,
+      ),
+
+      amount_ngn: Number(
+        q.amount_ngn ??
+        q.amountNgn ??
+        0,
+      ),
+
+      amount_usdc: Number(
+        q.amount_usdc ??
+        q.amountUsdc ??
+        0,
+      ),
+
+      token_price_ngn: Number(
+        q.token_price_ngn ??
+        q.tokenPriceNgn ??
+        0,
+      ),
+
+      token_amount: Number(
+        q.token_amount ??
+        q.tokenAmount ??
+        0,
+      ),
+
+      expires_at:
+        q.expires_at ??
+        q.expiresAt ??
+        "",
+
+      status: q.status ?? "",
+    };
+
+    const invalidFields: string[] = [];
+
+    if (!Number.isFinite(normalizedQuote.input_amount)) {
+      invalidFields.push("input_amount");
+    }
+
+    if (
+      !Number.isFinite(
+        normalizedQuote.fx_rate_ngn_per_usdc,
+      )
+    ) {
+      invalidFields.push(
+        "fx_rate_ngn_per_usdc",
+      );
+    }
+
+    if (!Number.isFinite(normalizedQuote.amount_ngn)) {
+      invalidFields.push("amount_ngn");
+    }
+
+    if (!Number.isFinite(normalizedQuote.amount_usdc)) {
+      invalidFields.push("amount_usdc");
+    }
+
+    if (
+      !Number.isFinite(
+        normalizedQuote.token_price_ngn,
+      )
+    ) {
+      invalidFields.push("token_price_ngn");
+    }
+
+    if (
+      !Number.isFinite(
+        normalizedQuote.token_amount,
+      )
+    ) {
+      invalidFields.push("token_amount");
+    }
+
+    if (invalidFields.length > 0) {
+      throw new Error(
+        `Purchase quote contains invalid numeric values: ${invalidFields.join(
+          ", ",
+        )}`,
+      );
+    }
+
+    setQuote(normalizedQuote);
+
+    if (isConnected && address) {
+      setShowReview(true);
+    } else {
+      await appKit.open();
+    }
+  } catch (error) {
+    setQuoteError(
+      error instanceof Error
+        ? error.message
+        : "Unable to create purchase quote.",
+    );
+  } finally {
+    setQuoteLoading(false);
   }
+}
 
   async function createPaymentSession() {
     if (!quote) return;
@@ -1581,6 +1623,94 @@ console.log(
           </div>
         </div>
       )}
+     {showAuthPrompt && (
+  <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#003B73]/70 p-4 backdrop-blur-[3px]">
+    <div className="w-full max-w-xl overflow-hidden border border-white/10 bg-[#003B73] shadow-[0_24px_80px_rgba(0,59,115,0.35)]">
+      
+      {/* MODAL HEADER */}
+      <div className="flex items-start justify-between px-7 py-7 md:px-8 md:py-8">
+        <div>
+          <div className="mb-3 flex items-center gap-2">
+            <span className="h-2.5 w-2.5 bg-[#F5E900]" />
+            <p className="text-[9px] font-black uppercase tracking-[0.25em] text-[#F5E900]">
+              $DNGT PRIMARY SALE
+            </p>
+          </div>
+
+          <h2 className="text-2xl font-black uppercase leading-none tracking-[-0.05em] text-white md:text-3xl">
+            BEFORE YOU BUY
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowAuthPrompt(false)}
+          aria-label="Close"
+          className="flex h-11 w-11 shrink-0 items-center justify-center bg-white/10 text-white transition hover:bg-[#F5E900] hover:text-[#003B73]"
+        >
+          <X size={20} strokeWidth={2.5} />
+        </button>
+      </div>
+
+      {/* MODAL BODY */}
+      <div className="border-t border-white/10 bg-[#F4F4F0]">
+        <div className="px-6 py-8 md:px-8 md:py-9">
+          
+          {/* ICON */}
+          <div className="mx-auto flex h-14 w-14 items-center justify-center bg-[#F5E900]">
+            <ShoppingBag
+              size={25}
+              strokeWidth={2.5}
+              className="text-[#003B73]"
+            />
+          </div>
+
+          <div className="mt-6 text-center">
+            <p className="text-2xl font-black uppercase leading-none tracking-[-0.05em] text-[#003B73] md:text-3xl">
+              CREATE AN ACCOUNT
+            </p>
+
+            <p className="mx-auto mt-4 max-w-md text-[11px] font-medium leading-5 text-[#003B73]/55">
+              Create an account or log in to continue.
+            </p>
+          </div>
+
+          {/* ACTIONS */}
+          <div className="mt-8 space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                const next = encodeURIComponent("/application");
+                window.location.href = `/signup?next=${next}`;
+              }}
+              className="w-full bg-[#003B73] px-6 py-4 text-[10px] font-black uppercase tracking-[0.15em] text-white transition hover:bg-[#0057A8]"
+            >
+              CREATE ACCOUNT
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const next = encodeURIComponent("/application");
+                window.location.href = `/login?next=${next}`;
+              }}
+              className="w-full border border-[#003B73]/15 bg-white px-6 py-4 text-[10px] font-black uppercase tracking-[0.15em] text-[#003B73] transition hover:border-[#003B73]/40 hover:bg-[#F4F4F0]"
+            >
+              I ALREADY HAVE AN ACCOUNT
+            </button>
+          </div>
+
+          {/* FOOTER NOTE */}
+          <div className="mt-6 border-t border-[#003B73]/10 pt-4 text-center">
+            <p className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]/30">
+              WALLET CONNECTION IS OPEN TO EVERYONE
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+)}
     </main>
   );
 }

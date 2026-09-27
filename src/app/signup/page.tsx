@@ -121,8 +121,12 @@ export default function SignupPage() {
       if (!mounted) return;
 
       if (session?.user) {
-        router.replace(nextPath);
-        return;
+        if (session.user.email_confirmed_at) {
+          router.replace(nextPath);
+          return;
+        }
+
+        await supabase.auth.signOut();
       }
 
       setCheckingSession(false);
@@ -420,7 +424,20 @@ export default function SignupPage() {
         data.user &&
         data.session
       ) {
-        router.replace(nextPath);
+        if (data.user.email_confirmed_at) {
+          router.replace(nextPath);
+          return;
+        }
+
+        await supabase.auth.signOut();
+
+        const loginParams = new URLSearchParams();
+        loginParams.set("signup", "success");
+        loginParams.set("next", nextPath);
+
+        router.replace(
+          `/login?${loginParams.toString()}`,
+        );
         return;
       }
 
@@ -495,7 +512,7 @@ export default function SignupPage() {
             className="flex shrink-0 items-center"
           >
             <Image
-              src="/dngt-header-logo.png"
+              src="/logo-h.png"
               alt="DNGT"
               width={150}
               height={150}
@@ -579,8 +596,8 @@ export default function SignupPage() {
 
 
             <p className="mt-8 max-w-md text-sm leading-7 text-[#071A2F]/55 md:text-base">
-              Create your DNGT identity, connect
-              your wallet and join the community.
+              Create your DNGT account, verify your email
+              and connect your wallet when you are ready.
             </p>
 
 
@@ -652,7 +669,7 @@ export default function SignupPage() {
                 </h2>
 
                 <p className="mt-2 text-xs leading-5 text-[#071A2F]/45">
-                  Choose your username and connect your wallet.
+                  Choose your username and create your account.
                 </p>
 
               </div>

@@ -92,6 +92,12 @@ export default function LoginPage() {
         "EMAIL VERIFIED. YOU CAN NOW LOG IN.",
       );
     }
+
+    if (params.get("verification") === "required") {
+      setMessage(
+        "PLEASE VERIFY YOUR EMAIL BEFORE BUYING DNGT.",
+      );
+    }
   }, []);
 
   /*
@@ -114,8 +120,12 @@ export default function LoginPage() {
       if (!mounted) return;
 
       if (session?.user) {
-        router.replace("/dashboard");
-        return;
+        if (session.user.email_confirmed_at) {
+          router.replace(nextPath);
+          return;
+        }
+
+        await supabase.auth.signOut();
       }
 
       setCheckingSession(false);
@@ -139,96 +149,86 @@ export default function LoginPage() {
    */
 
   async function handleLogin(
-    event: FormEvent<HTMLFormElement>,
-  ) {
-    event.preventDefault();
+  event: FormEvent<HTMLFormElement>,
+) {
+  event.preventDefault();
 
-    setError("");
-    setMessage("");
-    setLoading(true);
+  setError("");
+  setMessage("");
+  setLoading(true);
 
-    const form = new FormData(
-      event.currentTarget,
-    );
+  const form = new FormData(event.currentTarget);
 
-    const email = String(
-      form.get("email") || "",
-    )
-      .trim()
-      .toLowerCase();
+  const email = String(form.get("email") || "")
+    .trim()
+    .toLowerCase();
 
-    const password = String(
-      form.get("password") || "",
-    );
+  const password = String(form.get("password") || "");
 
-    if (!email || !password) {
-      setError(
-        "ENTER YOUR EMAIL AND PASSWORD.",
-      );
-      setLoading(false);
-      return;
-    }
+  if (!email || !password) {
+    setError("ENTER YOUR EMAIL AND PASSWORD.");
+    setLoading(false);
+    return;
+  }
 
-    try {
-      const {
-        data,
-        error: loginError,
-      } = await supabase.auth.signInWithPassword({
+  try {
+    const { data, error: loginError } =
+      await supabase.auth.signInWithPassword({
         email,
         password,
       });
 
-      if (loginError) {
-        const errorMessage =
-          loginError.message.toLowerCase();
+    if (loginError) {
+      const errorMessage =
+        loginError.message.toLowerCase();
 
-        if (
-          errorMessage.includes(
-            "email not confirmed",
-          ) ||
-          errorMessage.includes(
-            "email_not_confirmed",
-          )
-        ) {
-          setError(
-            "PLEASE VERIFY YOUR EMAIL BEFORE LOGGING IN.",
-          );
-        } else if (
-          errorMessage.includes(
-            "invalid login credentials",
-          )
-        ) {
-          setError(
-            "INCORRECT EMAIL OR PASSWORD.",
-          );
-        } else {
-          setError(
-            loginError.message.toUpperCase(),
-          );
-        }
-
-        setLoading(false);
-        return;
-      }
-
-      if (!data.user) {
+      if (
+        errorMessage.includes("email not confirmed") ||
+        errorMessage.includes("email_not_confirmed")
+      ) {
         setError(
-          "LOGIN COULD NOT BE COMPLETED.",
+          "PLEASE VERIFY YOUR EMAIL BEFORE LOGGING IN.",
         );
-        setLoading(false);
-        return;
+      } else if (
+        errorMessage.includes("invalid login credentials")
+      ) {
+        setError("INCORRECT EMAIL OR PASSWORD.");
+      } else {
+        setError(loginError.message.toUpperCase());
       }
 
-      // After a successful login, always land on the dashboard.
-      router.replace("/dashboard");
-    } catch {
+      setLoading(false);
+      return;
+    }
+
+    if (!data.user) {
+      setError("LOGIN COULD NOT BE COMPLETED.");
+      setLoading(false);
+      return;
+    }
+
+    if (!data.user.email_confirmed_at) {
+      await supabase.auth.signOut();
+
       setError(
-        "SOMETHING WENT WRONG. PLEASE TRY AGAIN.",
+        "PLEASE VERIFY YOUR EMAIL BEFORE LOGGING IN.",
       );
 
       setLoading(false);
+      return;
     }
+
+    // Every successful login goes to the dashboard.
+    router.replace("/dashboard");
+    router.refresh();
+  } catch {
+    setError(
+      "SOMETHING WENT WRONG. PLEASE TRY AGAIN.",
+    );
+
+    setLoading(false);
   }
+}
 
   /*
    * ============================================================
@@ -290,7 +290,7 @@ export default function LoginPage() {
             className="flex shrink-0 items-center"
           >
             <Image
-              src="/dngt-header-logo.png"
+              src="/logo-h.png"
               alt="DNGT"
               width={150}
               height={150}
