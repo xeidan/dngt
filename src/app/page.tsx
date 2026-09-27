@@ -2459,7 +2459,7 @@ useEffect(() => {
       <div>
 
         <Image
-          src="/dngt-footer-logo.png"
+          src="/logo-f.png"
           alt="DNGT"
           width={150}
           height={150}

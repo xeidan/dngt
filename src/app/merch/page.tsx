@@ -604,7 +604,7 @@ export default function MerchPage() {
           <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.4fr_0.6fr_0.6fr] lg:gap-20">
             <div>
               <Image
-                src="/dngt-footer-logo.png"
+                src="/logo-f.png"
                 alt="DNGT"
                 width={220}
                 height={80}
