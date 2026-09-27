@@ -20,6 +20,7 @@ export default async function AdminSettlementsPage() {
         created_at
       `,
     )
+    .eq("sale_environment", "LIVE")
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -71,16 +72,16 @@ export default async function AdminSettlementsPage() {
         </h1>
 
         <p className="mt-2 text-sm text-[#003B73]/50">
-          Monitor DNGT token releases and on-chain settlement status.
+          Monitor LIVE DNGT token releases and on-chain settlement status.
         </p>
       </div>
 
       {/* METRICS */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label="TOTAL" value={total} />
-        <Metric label="CONFIRMED" value={confirmed} />
-        <Metric label="PENDING" value={pending} />
-        <Metric label="FAILED" value={failed} />
+        <Metric label="LIVE TOTAL" value={total} />
+        <Metric label="LIVE CONFIRMED" value={confirmed} />
+        <Metric label="LIVE PENDING" value={pending} />
+        <Metric label="LIVE FAILED" value={failed} />
       </div>
 
       {/* TABLE */}
@@ -115,7 +116,6 @@ export default async function AdminSettlementsPage() {
                   key={purchase.id}
                   className="border-b border-[#003B73]/5 last:border-0"
                 >
-                  {/* PURCHASE */}
                   <td className="px-5 py-5">
                     <div className="text-xs font-black text-[#003B73]">
                       {purchase.purchase_reference}
@@ -129,7 +129,6 @@ export default async function AdminSettlementsPage() {
                     </div>
                   </td>
 
-                  {/* WALLET */}
                   <td className="px-5 py-5">
                     <span className="font-mono text-[10px] text-[#003B73]/60">
                       {purchase.wallet_address
@@ -141,7 +140,6 @@ export default async function AdminSettlementsPage() {
                     </span>
                   </td>
 
-                  {/* DNGT */}
                   <td className="px-5 py-5">
                     <span className="text-xs font-black text-[#003B73]">
                       {Number(
@@ -150,7 +148,6 @@ export default async function AdminSettlementsPage() {
                     </span>
                   </td>
 
-                  {/* STATUS */}
                   <td className="px-5 py-5">
                     <StatusBadge
                       value={
@@ -159,18 +156,21 @@ export default async function AdminSettlementsPage() {
                     />
                   </td>
 
-                  {/* ATTEMPTS */}
                   <td className="px-5 py-5">
                     <span className="text-xs font-bold text-[#003B73]">
                       {purchase.dngt_settlement_attempts ?? 0}
                     </span>
                   </td>
 
-                  {/* TX */}
                   <td className="px-5 py-5">
                     {purchase.dngt_settlement_tx_hash ? (
                       <a
-                        href={`${process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet" ? "https://basescan.org/tx" : "https://sepolia.basescan.org/tx"}/${purchase.dngt_settlement_tx_hash}`}
+                        href={`${
+                          process.env.NEXT_PUBLIC_DNGT_CHAIN ===
+                          "base-mainnet"
+                            ? "https://basescan.org/tx"
+                            : "https://sepolia.basescan.org/tx"
+                        }/${purchase.dngt_settlement_tx_hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-mono text-[9px] text-[#003B73] underline"
@@ -191,7 +191,6 @@ export default async function AdminSettlementsPage() {
                     )}
                   </td>
 
-                  {/* SETTLED */}
                   <td className="px-5 py-5 text-[10px] text-[#003B73]/50">
                     {purchase.dngt_settled_at
                       ? new Date(
@@ -200,7 +199,6 @@ export default async function AdminSettlementsPage() {
                       : "—"}
                   </td>
 
-                  {/* CREATED */}
                   <td className="whitespace-nowrap px-5 py-5 text-[10px] text-[#003B73]/50">
                     {new Date(
                       purchase.created_at,
@@ -215,7 +213,7 @@ export default async function AdminSettlementsPage() {
                     colSpan={8}
                     className="px-5 py-16 text-center text-sm text-[#003B73]/40"
                   >
-                    No settlements found.
+                    No LIVE settlements found.
                   </td>
                 </tr>
               )}

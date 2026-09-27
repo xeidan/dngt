@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 
+const SALE_PROCEEDS_LIQUIDITY_RATE = 0.5;
+
 export default async function AdminAnalyticsPage() {
   const supabase = await createClient();
 
@@ -10,13 +12,15 @@ export default async function AdminAnalyticsPage() {
   ] = await Promise.all([
     supabase
       .from("purchase_payments")
-      .select("received_amount_usdc, status, created_at"),
+      .select("received_amount_usdc, status, created_at")
+      .eq("sale_environment", "LIVE"),
 
     supabase
       .from("purchases")
       .select(
         "token_amount, amount_ngn, payment_status, dngt_settlement_status, created_at",
-      ),
+      )
+      .eq("sale_environment", "LIVE"),
 
     supabase
       .from("profiles")
@@ -35,10 +39,10 @@ export default async function AdminAnalyticsPage() {
     ) ?? [];
 
   const settledPurchases =
-    purchases?.filter(
+    confirmedPurchases.filter(
       (purchase) =>
         purchase.dngt_settlement_status === "CONFIRMED",
-    ) ?? [];
+    );
 
   const totalRaisedUsdc = confirmedPayments.reduce(
     (sum, payment) =>
@@ -58,7 +62,11 @@ export default async function AdminAnalyticsPage() {
     0,
   );
 
-  const liquidityReserve = totalRaisedUsdc * 0.15;
+  const liquidityReserve =
+    totalRaisedUsdc * SALE_PROCEEDS_LIQUIDITY_RATE;
+
+  const treasuryReserve =
+    totalRaisedUsdc * (1 - SALE_PROCEEDS_LIQUIDITY_RATE);
 
   const settlementRate =
     confirmedPurchases.length > 0
@@ -86,7 +94,7 @@ export default async function AdminAnalyticsPage() {
       {/* PRIMARY METRICS */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric
-          label="USDC RAISED"
+          label="LIVE USDC RAISED"
           value={`$${totalRaisedUsdc.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
@@ -94,12 +102,12 @@ export default async function AdminAnalyticsPage() {
         />
 
         <Metric
-          label="NGN SALES"
+          label="LIVE NGN SALES"
           value={`₦${totalNgn.toLocaleString()}`}
         />
 
         <Metric
-          label="DNGT SOLD"
+          label="LIVE DNGT SOLD"
           value={totalDngt.toLocaleString()}
         />
 
@@ -113,22 +121,22 @@ export default async function AdminAnalyticsPage() {
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section className="rounded-2xl border border-[#003B73]/10 bg-white p-6">
           <p className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-            SALES PERFORMANCE
+            LIVE SALES PERFORMANCE
           </p>
 
           <div className="mt-6 space-y-5">
             <Stat
-              label="Confirmed payments"
+              label="Confirmed LIVE payments"
               value={confirmedPayments.length.toLocaleString()}
             />
 
             <Stat
-              label="Confirmed purchases"
+              label="Confirmed LIVE purchases"
               value={confirmedPurchases.length.toLocaleString()}
             />
 
             <Stat
-              label="Settled purchases"
+              label="Settled LIVE purchases"
               value={settledPurchases.length.toLocaleString()}
             />
 
@@ -141,7 +149,7 @@ export default async function AdminAnalyticsPage() {
 
         <section className="rounded-2xl border border-[#003B73]/10 bg-white p-6">
           <p className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-            LIQUIDITY
+            SALE PROCEEDS
           </p>
 
           <div className="mt-6">
@@ -154,22 +162,43 @@ export default async function AdminAnalyticsPage() {
             </div>
 
             <p className="mt-2 text-sm text-[#003B73]/45">
-              Calculated liquidity reserve from 15% of confirmed
-              USDC proceeds.
+              50% of confirmed LIVE USDC proceeds allocated to the
+              liquidity program.
             </p>
 
             <div className="mt-6 h-3 overflow-hidden rounded-full bg-[#003B73]/5">
               <div
                 className="h-full rounded-full bg-[#F5E900]"
                 style={{
-                  width: "15%",
+                  width: "50%",
                 }}
               />
             </div>
 
             <div className="mt-2 flex justify-between text-[8px] font-black tracking-[0.1em] text-[#003B73]/35">
               <span>LIQUIDITY RESERVE</span>
-              <span>15%</span>
+              <span>50%</span>
+            </div>
+
+            <div className="mt-6 rounded-xl bg-[#F4F6F7] p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-[8px] font-black tracking-[0.12em] text-[#003B73]/40">
+                  TREASURY
+                </span>
+
+                <span className="text-sm font-black text-[#003B73]">
+                  $
+                  {treasuryReserve.toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+
+              <p className="mt-2 text-[11px] leading-5 text-[#003B73]/45">
+                50% of confirmed LIVE USDC proceeds allocated to
+                the treasury.
+              </p>
             </div>
           </div>
         </section>
@@ -178,24 +207,24 @@ export default async function AdminAnalyticsPage() {
       {/* STATUS BREAKDOWN */}
       <section className="mt-6 rounded-2xl border border-[#003B73]/10 bg-white p-6">
         <p className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-          OPERATIONAL STATUS
+          LIVE OPERATIONAL STATUS
         </p>
 
         <div className="mt-5 grid gap-4 md:grid-cols-3">
           <StatusCard
-            label="PAYMENTS"
+            label="LIVE PAYMENTS"
             value={confirmedPayments.length}
             total={payments?.length ?? 0}
           />
 
           <StatusCard
-            label="PURCHASES"
+            label="LIVE PURCHASES"
             value={confirmedPurchases.length}
             total={purchases?.length ?? 0}
           />
 
           <StatusCard
-            label="SETTLEMENTS"
+            label="LIVE SETTLEMENTS"
             value={settledPurchases.length}
             total={confirmedPurchases.length}
           />

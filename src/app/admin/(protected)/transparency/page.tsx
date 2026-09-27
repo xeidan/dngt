@@ -7,18 +7,23 @@ const TREASURY_ALLOCATION = 615_000_000;
 const COMMUNITY_ALLOCATION = 410_000_000;
 const TEAM_ALLOCATION = 410_000_000;
 
+const SALE_PROCEEDS_LIQUIDITY_RATE = 0.5;
+const SALE_PROCEEDS_TREASURY_RATE = 0.5;
+
 export default async function TransparencyPage() {
   const supabase = await createClient();
 
   const { data: payments } = await supabase
     .from("purchase_payments")
     .select("received_amount_usdc, status")
-    .eq("status", "CONFIRMED");
+    .eq("status", "CONFIRMED")
+    .eq("sale_environment", "LIVE");
 
   const { data: purchases } = await supabase
     .from("purchases")
     .select("token_amount, payment_status, dngt_settlement_status")
-    .eq("payment_status", "CONFIRMED");
+    .eq("payment_status", "CONFIRMED")
+    .eq("sale_environment", "LIVE");
 
   const totalRaisedUsdc = (payments ?? []).reduce(
     (sum, payment) =>
@@ -32,7 +37,13 @@ export default async function TransparencyPage() {
     0,
   );
 
-  const liquidityReserve = totalRaisedUsdc * 0.15;
+  // Sale proceeds are split 50/50 between liquidity and treasury.
+  // This is separate from the fixed 15% DNGT tokenomics allocation.
+  const liquidityReserve =
+    totalRaisedUsdc * SALE_PROCEEDS_LIQUIDITY_RATE;
+
+  const treasuryProceeds =
+    totalRaisedUsdc * SALE_PROCEEDS_TREASURY_RATE;
 
   const settledTokens = (purchases ?? [])
     .filter(
@@ -60,7 +71,7 @@ export default async function TransparencyPage() {
         </h1>
 
         <p className="mt-2 max-w-2xl text-sm text-[#003B73]/50">
-          Public-facing supply, allocation and sale
+          Public-facing supply, allocation and LIVE sale
           information reflected from the DNGT system.
         </p>
       </div>
@@ -82,7 +93,7 @@ export default async function TransparencyPage() {
         />
 
         <Metric
-          label="CONFIRMED RAISED"
+          label="LIVE RAISED"
           value={`$${totalRaisedUsdc.toLocaleString(
             undefined,
             {
@@ -114,18 +125,13 @@ export default async function TransparencyPage() {
           <div
             className="h-full rounded-full bg-[#F5E900]"
             style={{
-              width: `${Math.min(
-                saleProgress,
-                100,
-              )}%`,
+              width: `${Math.min(saleProgress, 100)}%`,
             }}
           />
         </div>
 
         <div className="mt-3 flex justify-between text-[9px] font-bold text-[#003B73]/40">
-          <span>
-            {dngtSold.toLocaleString()} DNGT
-          </span>
+          <span>{dngtSold.toLocaleString()} DNGT</span>
 
           <span>
             {SALE_ALLOCATION.toLocaleString()} DNGT
@@ -179,7 +185,7 @@ export default async function TransparencyPage() {
 
       <section className="mt-8 grid gap-5 lg:grid-cols-2">
         <InfoCard
-          title="Liquidity reserve"
+          title="Liquidity proceeds"
           value={`$${liquidityReserve.toLocaleString(
             undefined,
             {
@@ -187,9 +193,23 @@ export default async function TransparencyPage() {
               maximumFractionDigits: 2,
             },
           )}`}
-          description="15% of confirmed USDC sale proceeds currently accounted for as the liquidity reserve."
+          description="50% of confirmed LIVE USDC sale proceeds is allocated to the liquidity program."
         />
 
+        <InfoCard
+          title="Treasury proceeds"
+          value={`$${treasuryProceeds.toLocaleString(
+            undefined,
+            {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            },
+          )}`}
+          description="50% of confirmed LIVE USDC sale proceeds is allocated to the treasury."
+        />
+      </section>
+
+      <section className="mt-5">
         <InfoCard
           title="Supply integrity"
           value="4.1B DNGT"

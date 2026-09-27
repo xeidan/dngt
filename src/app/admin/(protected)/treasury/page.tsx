@@ -7,13 +7,17 @@ const TEAM_ALLOCATION = 410_000_000;
 const COMMUNITY_ALLOCATION = 410_000_000;
 const SALE_ALLOCATION = 2_050_000_000;
 
+const SALE_PROCEEDS_LIQUIDITY_RATE = 0.5;
+const SALE_PROCEEDS_TREASURY_RATE = 0.5;
+
 export default async function AdminTreasuryPage() {
   const supabase = await createClient();
 
   const { data: confirmedPayments } = await supabase
     .from("purchase_payments")
     .select("received_amount_usdc")
-    .eq("status", "CONFIRMED");
+    .eq("status", "CONFIRMED")
+    .eq("sale_environment", "LIVE");
 
   const totalRaisedUsdc =
     confirmedPayments?.reduce(
@@ -22,7 +26,11 @@ export default async function AdminTreasuryPage() {
       0,
     ) ?? 0;
 
-  const liquidityReserve = totalRaisedUsdc * 0.15;
+  const liquidityReserve =
+    totalRaisedUsdc * SALE_PROCEEDS_LIQUIDITY_RATE;
+
+  const treasuryProceeds =
+    totalRaisedUsdc * SALE_PROCEEDS_TREASURY_RATE;
 
   const allocations = [
     {
@@ -70,9 +78,9 @@ export default async function AdminTreasuryPage() {
       </div>
 
       {/* FINANCIAL OVERVIEW */}
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Metric
-          label="CONFIRMED USDC RAISED"
+          label="LIVE USDC RAISED"
           value={`$${totalRaisedUsdc.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
@@ -80,8 +88,16 @@ export default async function AdminTreasuryPage() {
         />
 
         <Metric
-          label="LIQUIDITY RESERVE · 15%"
+          label="LIQUIDITY · 50% OF SALE PROCEEDS"
           value={`$${liquidityReserve.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`}
+        />
+
+        <Metric
+          label="TREASURY · 50% OF SALE PROCEEDS"
+          value={`$${treasuryProceeds.toLocaleString(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
           })}`}
@@ -135,22 +151,22 @@ export default async function AdminTreasuryPage() {
         </div>
       </section>
 
-      {/* LIQUIDITY */}
+      {/* SALE PROCEEDS */}
       <section className="mt-6 rounded-2xl border border-[#003B73]/10 bg-white p-6">
         <div className="mb-5">
           <p className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-            LIQUIDITY
+            SALE PROCEEDS
           </p>
 
           <h2 className="mt-2 text-lg font-black text-[#003B73]">
-            Liquidity reserve
+            50 / 50 proceeds allocation
           </h2>
         </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-xl bg-[#F4F6F7] p-5">
             <div className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-              ACCUMULATED RESERVE
+              LIQUIDITY PROGRAM
             </div>
 
             <div className="mt-2 text-2xl font-black text-[#003B73]">
@@ -161,22 +177,28 @@ export default async function AdminTreasuryPage() {
               })}
             </div>
 
-            <p className="mt-2 text-xs text-[#003B73]/45">
-              15% of confirmed USDC sale proceeds.
+            <p className="mt-2 text-xs leading-5 text-[#003B73]/45">
+              50% of confirmed LIVE USDC sale proceeds is allocated
+              to the liquidity program.
             </p>
           </div>
 
           <div className="rounded-xl bg-[#F4F6F7] p-5">
             <div className="text-[8px] font-black tracking-[0.15em] text-[#003B73]/40">
-              LIQUIDITY TOKEN ALLOCATION
+              TREASURY PROGRAM
             </div>
 
             <div className="mt-2 text-2xl font-black text-[#003B73]">
-              {LIQUIDITY_ALLOCATION.toLocaleString()}
+              $
+              {treasuryProceeds.toLocaleString(undefined, {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}
             </div>
 
-            <p className="mt-2 text-xs text-[#003B73]/45">
-              DNGT reserved for liquidity.
+            <p className="mt-2 text-xs leading-5 text-[#003B73]/45">
+              50% of confirmed LIVE USDC sale proceeds is allocated
+              to the treasury.
             </p>
           </div>
         </div>
@@ -194,8 +216,9 @@ export default async function AdminTreasuryPage() {
           </div>
 
           <p className="mt-2 text-sm leading-6 text-green-700">
-            Sale proceeds and the 15% liquidity reserve are being
-            calculated from confirmed payment records.
+            LIVE sale proceeds are tracked separately from TEST
+            records. Confirmed LIVE USDC proceeds are accounted for
+            using the 50% liquidity / 50% treasury model.
           </p>
         </div>
       </section>

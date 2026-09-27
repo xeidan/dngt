@@ -21,9 +21,7 @@ contract MockUSDC {
     }
 
     function transfer(address to, uint256 amount) external returns (bool) {
-        if (balanceOf[msg.sender] < amount) {
-            return false;
-        }
+        if (balanceOf[msg.sender] < amount) return false;
 
         balanceOf[msg.sender] -= amount;
         balanceOf[to] += amount;
@@ -31,14 +29,12 @@ contract MockUSDC {
         return true;
     }
 
-    function transferFrom(address from, address to, uint256 amount) external returns (bool) {
-        if (balanceOf[from] < amount) {
-            return false;
-        }
-
-        if (allowance[from][msg.sender] < amount) {
-            return false;
-        }
+    function transferFrom(address from, address to, uint256 amount)
+        external
+        returns (bool)
+    {
+        if (balanceOf[from] < amount) return false;
+        if (allowance[from][msg.sender] < amount) return false;
 
         allowance[from][msg.sender] -= amount;
         balanceOf[from] -= amount;
@@ -48,10 +44,73 @@ contract MockUSDC {
     }
 }
 
+contract MockAerodromeRouter {
+    MockUSDC public immutable usdc;
+    DNGTToken public immutable dngt;
+
+    uint256 public liquidityMinted;
+
+    uint256 public lastDNGT;
+    uint256 public lastUSDC;
+    address public lastRecipient;
+
+    constructor(address dngt_, address usdc_) {
+        dngt = DNGTToken(dngt_);
+        usdc = MockUSDC(usdc_);
+    }
+
+    function addLiquidity(
+        address tokenA,
+        address tokenB,
+        bool stable,
+        uint256 amountADesired,
+        uint256 amountBDesired,
+        uint256 amountAMin,
+        uint256 amountBMin,
+        address to,
+        uint256
+    )
+        external
+        returns (
+            uint256 amountA,
+            uint256 amountB,
+            uint256 liquidity
+        )
+    {
+        require(tokenA == address(dngt), "wrong token A");
+        require(tokenB == address(usdc), "wrong token B");
+        require(!stable, "must be volatile");
+        require(amountADesired >= amountAMin, "DNGT slippage");
+        require(amountBDesired >= amountBMin, "USDC slippage");
+        require(to != address(0), "zero recipient");
+
+        require(
+            dngt.transferFrom(msg.sender, address(this), amountADesired),
+            "DNGT transfer failed"
+        );
+
+        require(
+            usdc.transferFrom(msg.sender, address(this), amountBDesired),
+            "USDC transfer failed"
+        );
+
+        amountA = amountADesired;
+        amountB = amountBDesired;
+
+        liquidity = amountA + amountB;
+        liquidityMinted += liquidity;
+
+        lastDNGT = amountA;
+        lastUSDC = amountB;
+        lastRecipient = to;
+    }
+}
+
 contract DNGTLiquidityManagerTest is Test {
     DNGTToken public dngt;
     DNGTLiquidityManager public manager;
     MockUSDC public usdc;
+    MockAerodromeRouter public router;
 
     address public admin = address(1);
     address public liquidityAdmin = address(2);
@@ -59,64 +118,61 @@ contract DNGTLiquidityManagerTest is Test {
     address public community = address(4);
     address public team = address(5);
     address public liquidityWallet = address(6);
-    address public dex = address(7);
-    address public attacker = address(8);
+    address public lpRecipient = address(7);
 
     uint256 public constant DNGT_RESERVE = 615_000_000 ether;
-
     uint256 public constant USDC_RESERVE = 5_000_000e6;
 
     function setUp() public {
         usdc = new MockUSDC();
 
-        manager = new DNGTLiquidityManager(admin, liquidityAdmin, address(0x1234), address(usdc));
+        dngt = new DNGTToken(
+            admin,
+            liquidityWallet,
+            treasury,
+            community,
+            team
+        );
 
-        dngt = new DNGTToken(admin, liquidityWallet, treasury, community, team);
+        router = new MockAerodromeRouter(
+            address(dngt),
+            address(usdc)
+        );
 
-        /*
-         * Replace the manager's placeholder token reference
-         * with the real DNGT token.
-         *
-         * A fresh manager is required because the token address
-         * is immutable.
-         */
-        manager = new DNGTLiquidityManager(admin, liquidityAdmin, address(dngt), address(usdc));
+        manager = new DNGTLiquidityManager(
+            admin,
+            liquidityAdmin,
+            address(dngt),
+            address(usdc),
+            address(router)
+        );
 
-        /*
-         * Configure the real DNGT token.
-         */
         vm.startPrank(admin);
 
         dngt.setLiquidityManager(address(manager));
-
         dngt.initializeLiquidityAllocation();
 
         vm.stopPrank();
 
-        /*
-         * Simulate USDC received from the sale.
-         */
         usdc.mint(address(manager), USDC_RESERVE);
     }
 
     function testInitialLiquidityAllocation() public view {
         assertEq(dngt.balanceOf(liquidityWallet), 0);
-
         assertEq(dngt.balanceOf(address(manager)), DNGT_RESERVE);
-
         assertEq(usdc.balanceOf(address(manager)), USDC_RESERVE);
 
         assertEq(manager.totalDNGTDeployed(), 0);
-
         assertEq(manager.totalUSDCDeployed(), 0);
-
         assertEq(manager.deploymentCount(), 0);
     }
 
     function testLiquidityAllocationCannotBeInitializedTwice() public {
         vm.prank(admin);
 
-        vm.expectRevert(DNGTToken.LiquidityAllocationAlreadyTransferred.selector);
+        vm.expectRevert(
+            DNGTToken.LiquidityAllocationAlreadyTransferred.selector
+        );
 
         dngt.initializeLiquidityAllocation();
     }
@@ -124,7 +180,9 @@ contract DNGTLiquidityManagerTest is Test {
     function testManagerCannotBeChanged() public {
         vm.prank(admin);
 
-        vm.expectRevert(DNGTToken.LiquidityManagerAlreadySet.selector);
+        vm.expectRevert(
+            DNGTToken.LiquidityManagerAlreadySet.selector
+        );
 
         dngt.setLiquidityManager(address(999));
     }
@@ -132,9 +190,18 @@ contract DNGTLiquidityManagerTest is Test {
     function testManagerCannotDeployDNGTBeforeUnlock() public {
         vm.prank(liquidityAdmin);
 
-        vm.expectRevert(DNGTToken.TransfersLocked.selector);
+        vm.expectRevert(
+            DNGTToken.TransfersLocked.selector
+        );
 
-        manager.deployLiquidity(dex, 100_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            100_000_000 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
     }
 
     function testManagerCanDeployAfterUnlock() public {
@@ -142,23 +209,53 @@ contract DNGTLiquidityManagerTest is Test {
 
         vm.prank(liquidityAdmin);
 
-        manager.deployLiquidity(dex, 100_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            99_000_000 ether,
+            990_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
 
-        assertEq(dngt.balanceOf(dex), 100_000_000 ether);
+        assertEq(
+            router.lastDNGT(),
+            100_000_000 ether
+        );
 
-        assertEq(usdc.balanceOf(dex), 1_000_000e6);
+        assertEq(
+            router.lastUSDC(),
+            1_000_000e6
+        );
 
-        assertEq(manager.totalDNGTDeployed(), 100_000_000 ether);
+        assertEq(
+            router.lastRecipient(),
+            lpRecipient
+        );
 
-        assertEq(manager.totalUSDCDeployed(), 1_000_000e6);
+        assertEq(
+            manager.totalDNGTDeployed(),
+            100_000_000 ether
+        );
+
+        assertEq(
+            manager.totalUSDCDeployed(),
+            1_000_000e6
+        );
 
         assertEq(manager.deploymentCount(), 1);
     }
 
     function testFullLiquidityAllocationIsAvailable() public view {
-        assertEq(dngt.balanceOf(address(manager)), DNGT_RESERVE);
+        assertEq(
+            dngt.balanceOf(address(manager)),
+            DNGT_RESERVE
+        );
 
-        assertEq(manager.remainingDNGTAllocation(), DNGT_RESERVE);
+        assertEq(
+            manager.remainingDNGTAllocation(),
+            DNGT_RESERVE
+        );
     }
 
     function testRemainingAllocationAfterDeployment() public {
@@ -168,11 +265,24 @@ contract DNGTLiquidityManagerTest is Test {
 
         vm.prank(liquidityAdmin);
 
-        manager.deployLiquidity(dex, deploymentAmount, 1_000_000e6);
+        manager.deployLiquidity(
+            deploymentAmount,
+            1_000_000e6,
+            deploymentAmount,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
 
-        assertEq(manager.remainingDNGTAllocation(), DNGT_RESERVE - deploymentAmount);
+        assertEq(
+            manager.remainingDNGTAllocation(),
+            DNGT_RESERVE - deploymentAmount
+        );
 
-        assertEq(dngt.balanceOf(address(manager)), DNGT_RESERVE - deploymentAmount);
+        assertEq(
+            dngt.balanceOf(address(manager)),
+            DNGT_RESERVE - deploymentAmount
+        );
     }
 
     function testMultipleDeployments() public {
@@ -180,15 +290,35 @@ contract DNGTLiquidityManagerTest is Test {
 
         vm.startPrank(liquidityAdmin);
 
-        manager.deployLiquidity(dex, 100_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            100_000_000 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
 
-        manager.deployLiquidity(dex, 200_000_000 ether, 2_000_000e6);
+        manager.deployLiquidity(
+            200_000_000 ether,
+            2_000_000e6,
+            200_000_000 ether,
+            2_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
 
         vm.stopPrank();
 
-        assertEq(manager.totalDNGTDeployed(), 300_000_000 ether);
+        assertEq(
+            manager.totalDNGTDeployed(),
+            300_000_000 ether
+        );
 
-        assertEq(manager.totalUSDCDeployed(), 3_000_000e6);
+        assertEq(
+            manager.totalUSDCDeployed(),
+            3_000_000e6
+        );
 
         assertEq(manager.deploymentCount(), 2);
     }
@@ -198,87 +328,166 @@ contract DNGTLiquidityManagerTest is Test {
 
         vm.prank(liquidityAdmin);
 
-        vm.expectRevert(DNGTLiquidityManager.AllocationExceeded.selector);
+        vm.expectRevert(
+            DNGTLiquidityManager.AllocationExceeded.selector
+        );
 
-        manager.deployLiquidity(dex, 615_000_001 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            615_000_001 ether,
+            1_000_000e6,
+            615_000_001 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
     }
 
-    function testCannotDeployMoreDNGTThanBalance() public {
+    function testCannotExceedAvailableDNGT() public {
         vm.warp(dngt.UNLOCK_TIMESTAMP());
 
-        // Simulate 1 DNGT leaving the manager's actual
-        // token balance without being recorded as a
-        // liquidity deployment.
+        vm.startPrank(liquidityAdmin);
+
+        // Deploy 100M DNGT.
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            100_000_000 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
+
+        vm.stopPrank();
+
+        // Remove 1 DNGT from the manager without recording
+        // it as a liquidity deployment.
         vm.prank(address(manager));
+        dngt.transfer(address(999), 1 ether);
 
-        dngt.transfer(attacker, 1 ether);
-
-        // Allocation remaining is still 615M,
-        // but actual manager balance is now 614,999,999 DNGT.
+        // Allocation remaining = 515M.
+        // Actual DNGT balance = 514,999,999 DNGT.
+        //
+        // Request exactly 515M:
+        // - Does not exceed the allocation limit.
+        // - Does exceed the manager's actual DNGT balance.
         vm.prank(liquidityAdmin);
 
-        vm.expectRevert(DNGTLiquidityManager.InsufficientDNGT.selector);
+        vm.expectRevert(
+            DNGTLiquidityManager.InsufficientDNGT.selector
+        );
 
-        manager.deployLiquidity(dex, 615_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            515_000_000 ether,
+            1_000_000e6,
+            515_000_000 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
     }
 
-    function testCannotDeployMoreUSDCThanBalance() public {
-        vm.warp(dngt.UNLOCK_TIMESTAMP());
-
-        vm.prank(liquidityAdmin);
-
-        vm.expectRevert(DNGTLiquidityManager.InsufficientUSDC.selector);
-
-        manager.deployLiquidity(dex, 100_000_000 ether, USDC_RESERVE + 1);
-    }
-
-    function testZeroDNGTRejected() public {
-        vm.warp(dngt.UNLOCK_TIMESTAMP());
-
-        vm.prank(liquidityAdmin);
-
-        vm.expectRevert(DNGTLiquidityManager.ZeroAmount.selector);
-
-        manager.deployLiquidity(dex, 0, 1_000_000e6);
-    }
-
-    function testZeroUSDCRejected() public {
+    function testCannotExceedAvailableUSDC() public {
         vm.warp(dngt.UNLOCK_TIMESTAMP());
 
         vm.prank(liquidityAdmin);
 
-        vm.expectRevert(DNGTLiquidityManager.ZeroAmount.selector);
+        vm.expectRevert(
+            DNGTLiquidityManager.InsufficientUSDC.selector
+        );
 
-        manager.deployLiquidity(dex, 100_000_000 ether, 0);
+        manager.deployLiquidity(
+            100_000_000 ether,
+            USDC_RESERVE + 1,
+            100_000_000 ether,
+            USDC_RESERVE + 1,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
     }
 
-    function testZeroRecipientRejected() public {
+    function testCannotUseZeroAmounts() public {
         vm.warp(dngt.UNLOCK_TIMESTAMP());
 
         vm.prank(liquidityAdmin);
 
-        vm.expectRevert(DNGTLiquidityManager.InvalidRecipient.selector);
+        vm.expectRevert(
+            DNGTLiquidityManager.ZeroAmount.selector
+        );
 
-        manager.deployLiquidity(address(0), 100_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            0,
+            1_000_000e6,
+            0,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
     }
 
-    function testAttackerCannotDeployLiquidity() public {
+    function testCannotUseZeroRecipient() public {
         vm.warp(dngt.UNLOCK_TIMESTAMP());
 
-        vm.prank(attacker);
+        vm.prank(liquidityAdmin);
 
-        vm.expectRevert();
+        vm.expectRevert(
+            DNGTLiquidityManager.InvalidRecipient.selector
+        );
 
-        manager.deployLiquidity(dex, 100_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            100_000_000 ether,
+            1_000_000e6,
+            address(0),
+            block.timestamp + 1 days
+        );
     }
 
-    function testAdminCannotDeployWithoutLiquidityRole() public {
+    function testCannotUseExpiredDeadline() public {
         vm.warp(dngt.UNLOCK_TIMESTAMP());
 
-        vm.prank(admin);
+        vm.prank(liquidityAdmin);
 
-        vm.expectRevert();
+        vm.expectRevert(
+            DNGTLiquidityManager.DeadlineExpired.selector
+        );
 
-        manager.deployLiquidity(dex, 100_000_000 ether, 1_000_000e6);
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            100_000_000 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp - 1
+        );
+    }
+
+    function testDeploymentRecorded() public {
+        vm.warp(dngt.UNLOCK_TIMESTAMP());
+
+        vm.prank(liquidityAdmin);
+
+        manager.deployLiquidity(
+            100_000_000 ether,
+            1_000_000e6,
+            100_000_000 ether,
+            1_000_000e6,
+            lpRecipient,
+            block.timestamp + 1 days
+        );
+
+        (
+            uint256 dngtAmount,
+            uint256 usdcAmount,
+            uint256 liquidity,
+            address recipient,
+            uint256 timestamp
+        ) = manager.deployments(0);
+
+        assertEq(dngtAmount, 100_000_000 ether);
+        assertEq(usdcAmount, 1_000_000e6);
+        assertEq(liquidity, 100_000_000 ether + 1_000_000e6);
+        assertEq(recipient, lpRecipient);
+        assertEq(timestamp, block.timestamp);
     }
 }

@@ -21,6 +21,7 @@ export default async function AdminPurchasesPage() {
         created_at
       `,
     )
+    .eq("sale_environment", "LIVE")
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -52,7 +53,7 @@ export default async function AdminPurchasesPage() {
         </h1>
 
         <p className="mt-2 text-sm text-[#003B73]/50">
-          Monitor all DNGT purchases and settlement status.
+          Monitor LIVE DNGT purchases and settlement status.
         </p>
       </div>
 
@@ -120,7 +121,8 @@ export default async function AdminPurchasesPage() {
                       ₦
                       {Number(
                         purchase.token_price_ngn,
-                      ).toLocaleString()} / DNGT
+                      ).toLocaleString()}{" "}
+                      / DNGT
                     </div>
                   </td>
 
@@ -166,7 +168,7 @@ export default async function AdminPurchasesPage() {
                     colSpan={8}
                     className="px-5 py-16 text-center text-sm text-[#003B73]/40"
                   >
-                    No purchases found.
+                    No LIVE purchases found.
                   </td>
                 </tr>
               )}

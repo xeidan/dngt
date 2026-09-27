@@ -625,6 +625,25 @@ async function markSettlementConfirmed(
       `Failed to mark purchase ${purchaseId} as confirmed: ${error.message}`,
     );
   }
+
+  // Only credit the user's DNGT balance AFTER the blockchain
+  // settlement has been confirmed on-chain.
+  const { data: creditData, error: creditError } =
+    await supabase.rpc("credit_confirmed_dngt_settlement", {
+      p_purchase_id: purchaseId,
+      p_tx_hash: transactionHash,
+    });
+
+  if (creditError) {
+    throw new Error(
+      `Failed to credit confirmed DNGT settlement for ${purchaseId}: ${creditError.message}`,
+    );
+  }
+
+  console.log(
+    `[DNGT settlement] Database balance credited for ${purchaseId}:`,
+    creditData,
+  );
 }
 
 /**

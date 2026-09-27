@@ -2,7 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 
 const TOTAL_SALE_ALLOCATION = 2_050_000_000;
 const TOKEN_PRICE_NGN = 5.25;
-const LIQUIDITY_RATE = 0.15;
+const LIQUIDITY_RATE = 0.5;
 
 export default async function TokenSalePage() {
   const supabase = await createClient();
@@ -17,6 +17,7 @@ export default async function TokenSalePage() {
       .select(
         "id, received_amount_usdc, expected_amount_usdc, status, created_at",
       )
+      .eq("sale_environment", "LIVE")
       .order("created_at", { ascending: false }),
 
     supabase
@@ -34,6 +35,7 @@ export default async function TokenSalePage() {
           created_at
         `,
       )
+      .eq("sale_environment", "LIVE")
       .order("created_at", { ascending: false }),
 
     supabase
@@ -41,7 +43,9 @@ export default async function TokenSalePage() {
       .select("wallet_address", {
         count: "exact",
         head: true,
-      }),
+      })
+      .eq("sale_environment", "LIVE")
+      .eq("payment_status", "CONFIRMED"),
   ]);
 
   const allPayments = payments ?? [];
@@ -60,50 +64,40 @@ export default async function TokenSalePage() {
   );
 
   const confirmedPurchases = allPurchases.filter(
-    (purchase) =>
-      purchase.payment_status === "CONFIRMED",
+    (purchase) => purchase.payment_status === "CONFIRMED",
   );
 
-  const settledPurchases = allPurchases.filter(
-    (purchase) =>
-      purchase.dngt_settlement_status === "CONFIRMED",
+  const settledPurchases = confirmedPurchases.filter(
+    (purchase) => purchase.dngt_settlement_status === "CONFIRMED",
   );
 
-  const pendingSettlements = allPurchases.filter(
-    (purchase) =>
-      purchase.payment_status === "CONFIRMED" &&
-      purchase.dngt_settlement_status !== "CONFIRMED",
+  const pendingSettlements = confirmedPurchases.filter(
+    (purchase) => purchase.dngt_settlement_status !== "CONFIRMED",
   );
 
   const dngtSold = confirmedPurchases.reduce(
-    (sum, purchase) =>
-      sum + Number(purchase.token_amount ?? 0),
+    (sum, purchase) => sum + Number(purchase.token_amount ?? 0),
     0,
   );
 
   const totalNgn = confirmedPurchases.reduce(
-    (sum, purchase) =>
-      sum + Number(purchase.amount_ngn ?? 0),
+    (sum, purchase) => sum + Number(purchase.amount_ngn ?? 0),
     0,
   );
 
   const totalRaisedUsdc = confirmedPayments.reduce(
-    (sum, payment) =>
-      sum + Number(payment.received_amount_usdc ?? 0),
+    (sum, payment) => sum + Number(payment.received_amount_usdc ?? 0),
     0,
   );
 
-  const liquidityReserve =
-    totalRaisedUsdc * LIQUIDITY_RATE;
+  const liquidityReserve = totalRaisedUsdc * LIQUIDITY_RATE;
 
   const saleProgress =
     (dngtSold / TOTAL_SALE_ALLOCATION) * 100;
 
   const settlementRate =
     confirmedPurchases.length > 0
-      ? (settledPurchases.length /
-          confirmedPurchases.length) *
-        100
+      ? (settledPurchases.length / confirmedPurchases.length) * 100
       : 0;
 
   const averagePurchase =
@@ -114,7 +108,6 @@ export default async function TokenSalePage() {
   return (
     <main className="min-h-screen bg-[#F4F6F7] p-6 lg:p-10">
       {/* HEADER */}
-
       <div className="mb-8">
         <p className="text-[9px] font-black tracking-[0.2em] text-[#003B73]/40">
           SALES
@@ -125,46 +118,39 @@ export default async function TokenSalePage() {
         </h1>
 
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#003B73]/50">
-          Monitor the DNGT primary token sale, payments,
-          allocations and settlement activity.
+          Monitor the DNGT primary token sale, payments, allocations and
+          settlement activity.
         </p>
       </div>
 
       {/* PRIMARY KPIs */}
-
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <Metric
           label="TOTAL RAISED"
-          value={`$${formatUsdc(
-            totalRaisedUsdc,
-          )}`}
-          description="Confirmed USDC payments"
+          value={`$${formatUsdc(totalRaisedUsdc)}`}
+          description="Confirmed LIVE USDC payments"
         />
 
         <Metric
           label="DNGT SOLD"
           value={formatNumber(dngtSold)}
-          description="Confirmed token purchases"
+          description="Confirmed LIVE token purchases"
         />
 
         <Metric
           label="BUYERS"
           value={(buyerCount ?? 0).toLocaleString()}
-          description="Purchase records"
+          description="Confirmed LIVE purchasers"
         />
 
         <Metric
           label="SALE PROGRESS"
-          value={`${Math.min(
-            saleProgress,
-            100,
-          ).toFixed(2)}%`}
+          value={`${Math.min(saleProgress, 100).toFixed(2)}%`}
           description="Against 2.05B DNGT allocation"
         />
       </div>
 
       {/* SALE PROGRESS */}
-
       <section className="mt-6 rounded-2xl border border-[#003B73]/10 bg-white p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -192,25 +178,17 @@ export default async function TokenSalePage() {
           <div
             className="h-full rounded-full bg-[#F5E900]"
             style={{
-              width: `${Math.min(
-                saleProgress,
-                100,
-              )}%`,
+              width: `${Math.min(saleProgress, 100)}%`,
             }}
           />
         </div>
 
         <div className="mt-3 flex justify-between text-[9px] font-bold text-[#003B73]/40">
-          <span>
-            {saleProgress.toFixed(2)}% SOLD
-          </span>
+          <span>{Math.min(saleProgress, 100).toFixed(2)}% SOLD</span>
 
           <span>
             {formatNumber(
-              Math.max(
-                TOTAL_SALE_ALLOCATION - dngtSold,
-                0,
-              ),
+              Math.max(TOTAL_SALE_ALLOCATION - dngtSold, 0),
             )}{" "}
             DNGT REMAINING
           </span>
@@ -218,7 +196,6 @@ export default async function TokenSalePage() {
       </section>
 
       {/* FINANCIAL OVERVIEW */}
-
       <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <InfoCard
           label="TOKEN PRICE"
@@ -229,28 +206,23 @@ export default async function TokenSalePage() {
         <InfoCard
           label="NGN SALES VALUE"
           value={`₦${formatNaira(totalNgn)}`}
-          detail="Confirmed purchases"
+          detail="Confirmed LIVE purchases"
         />
 
         <InfoCard
           label="LIQUIDITY RESERVE"
-          value={`$${formatUsdc(
-            liquidityReserve,
-          )}`}
-          detail="15% of confirmed USDC"
+          value={`$${formatUsdc(liquidityReserve)}`}
+          detail="50% of confirmed LIVE USDC"
         />
 
         <InfoCard
           label="AVERAGE PURCHASE"
-          value={`₦${formatNaira(
-            averagePurchase,
-          )}`}
-          detail="Per confirmed purchase"
+          value={`₦${formatNaira(averagePurchase)}`}
+          detail="Per confirmed LIVE purchase"
         />
       </div>
 
       {/* OPERATIONS */}
-
       <section className="mt-6">
         <div className="mb-4">
           <p className="text-[9px] font-black tracking-[0.15em] text-[#003B73]/40">
@@ -290,7 +262,6 @@ export default async function TokenSalePage() {
       </section>
 
       {/* SETTLEMENT */}
-
       <section className="mt-6 rounded-2xl border border-[#003B73]/10 bg-white p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -309,8 +280,8 @@ export default async function TokenSalePage() {
             </p>
 
             <p className="text-[9px] text-[#003B73]/40">
-              {settledPurchases.length} of{" "}
-              {confirmedPurchases.length} purchases settled
+              {settledPurchases.length} of {confirmedPurchases.length}{" "}
+              purchases settled
             </p>
           </div>
         </div>
@@ -319,22 +290,18 @@ export default async function TokenSalePage() {
           <div
             className="h-full rounded-full bg-green-500"
             style={{
-              width: `${Math.min(
-                settlementRate,
-                100,
-              )}%`,
+              width: `${Math.min(settlementRate, 100)}%`,
             }}
           />
         </div>
       </section>
 
       {/* RECENT SALES */}
-
       <section className="mt-6 overflow-hidden rounded-2xl border border-[#003B73]/10 bg-white">
         <div className="flex items-center justify-between border-b border-[#003B73]/10 px-6 py-5">
           <div>
             <p className="text-[9px] font-black tracking-[0.15em] text-[#003B73]/40">
-              RECENT SALES
+              RECENT LIVE SALES
             </p>
 
             <h2 className="mt-1 text-sm font-black text-[#003B73]">
@@ -365,67 +332,46 @@ export default async function TokenSalePage() {
             </thead>
 
             <tbody>
-              {allPurchases
-                .slice(0, 10)
-                .map((purchase) => (
-                  <tr
-                    key={purchase.id}
-                    className="border-b border-[#003B73]/5 last:border-0"
-                  >
-                    <Td>
-                      <span className="font-black text-[#003B73]">
-                        {purchase.purchase_reference}
-                      </span>
-                    </Td>
+              {allPurchases.slice(0, 10).map((purchase) => (
+                <tr
+                  key={purchase.id}
+                  className="border-b border-[#003B73]/5 last:border-0"
+                >
+                  <Td>
+                    <span className="font-black text-[#003B73]">
+                      {purchase.purchase_reference}
+                    </span>
+                  </Td>
 
-                    <Td>
-                      <span className="font-mono text-[8px]">
-                        {shorten(
-                          purchase.wallet_address,
-                        )}
-                      </span>
-                    </Td>
+                  <Td>
+                    <span className="font-mono text-[8px]">
+                      {shorten(purchase.wallet_address)}
+                    </span>
+                  </Td>
 
-                    <Td>
-                      ₦
-                      {formatNaira(
-                        Number(
-                          purchase.amount_ngn ?? 0,
-                        ),
-                      )}
-                    </Td>
+                  <Td>
+                    ₦{formatNaira(Number(purchase.amount_ngn ?? 0))}
+                  </Td>
 
-                    <Td>
-                      {formatNumber(
-                        Number(
-                          purchase.token_amount ?? 0,
-                        ),
-                      )}
-                    </Td>
+                  <Td>
+                    {formatNumber(Number(purchase.token_amount ?? 0))}
+                  </Td>
 
-                    <Td>
-                      <StatusBadge
-                        value={
-                          purchase.payment_status
-                        }
-                      />
-                    </Td>
+                  <Td>
+                    <StatusBadge value={purchase.payment_status} />
+                  </Td>
 
-                    <Td>
-                      <StatusBadge
-                        value={
-                          purchase.dngt_settlement_status
-                        }
-                      />
-                    </Td>
+                  <Td>
+                    <StatusBadge
+                      value={purchase.dngt_settlement_status}
+                    />
+                  </Td>
 
-                    <Td>
-                      {new Date(
-                        purchase.created_at,
-                      ).toLocaleDateString()}
-                    </Td>
-                  </tr>
-                ))}
+                  <Td>
+                    {new Date(purchase.created_at).toLocaleDateString()}
+                  </Td>
+                </tr>
+              ))}
 
               {!allPurchases.length && (
                 <tr>
@@ -433,7 +379,7 @@ export default async function TokenSalePage() {
                     colSpan={7}
                     className="px-6 py-16 text-center text-sm text-[#003B73]/40"
                   >
-                    No token sales yet.
+                    No LIVE token sales yet.
                   </td>
                 </tr>
               )}
@@ -528,9 +474,7 @@ function StatusBadge({
 }: {
   value: string | null;
 }) {
-  const status = (
-    value ?? "UNKNOWN"
-  ).toUpperCase();
+  const status = (value ?? "UNKNOWN").toUpperCase();
 
   const styles: Record<string, string> = {
     CONFIRMED: "bg-green-50 text-green-700",
@@ -545,8 +489,7 @@ function StatusBadge({
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-[8px] font-black tracking-[0.06em] ${
-        styles[status] ??
-        "bg-gray-100 text-gray-600"
+        styles[status] ?? "bg-gray-100 text-gray-600"
       }`}
     >
       {status}
@@ -597,9 +540,7 @@ function formatUsdc(value: number) {
   });
 }
 
-function shorten(
-  value: string | null,
-) {
+function shorten(value: string | null) {
   if (!value) return "—";
 
   if (value.length <= 14) return value;

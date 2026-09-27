@@ -25,6 +25,7 @@ export default async function AdminPaymentsPage() {
         created_at
       `,
     )
+    .eq("sale_environment", "LIVE")
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -55,18 +56,18 @@ export default async function AdminPaymentsPage() {
         </h1>
 
         <p className="mt-2 text-sm text-[#003B73]/50">
-          Monitor USDC payments, verification and transaction status.
+          Monitor LIVE USDC payments, verification and transaction status.
         </p>
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Metric
-          label="TOTAL"
+          label="LIVE TOTAL"
           value={payments?.length ?? 0}
         />
 
         <Metric
-          label="CONFIRMED"
+          label="LIVE CONFIRMED"
           value={
             payments?.filter(
               (payment) =>
@@ -76,7 +77,7 @@ export default async function AdminPaymentsPage() {
         />
 
         <Metric
-          label="PENDING / FAILED"
+          label="LIVE PENDING / FAILED"
           value={
             payments?.filter(
               (payment) =>
@@ -137,7 +138,8 @@ export default async function AdminPaymentsPage() {
                   </td>
 
                   <td className="px-5 py-5 text-xs font-bold text-[#003B73]">
-                    ${Number(
+                    $
+                    {Number(
                       payment.expected_amount_usdc,
                     ).toFixed(6)}
                   </td>
@@ -157,23 +159,23 @@ export default async function AdminPaymentsPage() {
                   </td>
 
                   <td className="px-5 py-5">
-                    <StatusBadge
-                      value={payment.status}
-                    />
+                    <StatusBadge value={payment.status} />
                   </td>
 
                   <td className="px-5 py-5">
                     {payment.transaction_hash ? (
                       <a
-                        href={`${process.env.NEXT_PUBLIC_DNGT_CHAIN === "base-mainnet" ? "https://basescan.org/tx" : "https://sepolia.basescan.org/tx"}/${payment.transaction_hash}`}
+                        href={`${
+                          process.env.NEXT_PUBLIC_DNGT_CHAIN ===
+                          "base-mainnet"
+                            ? "https://basescan.org/tx"
+                            : "https://sepolia.basescan.org/tx"
+                        }/${payment.transaction_hash}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="font-mono text-[9px] text-[#003B73] underline"
                       >
-                        {payment.transaction_hash.slice(
-                          0,
-                          8,
-                        )}
+                        {payment.transaction_hash.slice(0, 8)}
                         ...
                         {payment.transaction_hash.slice(-6)}
                       </a>
@@ -204,7 +206,7 @@ export default async function AdminPaymentsPage() {
                     colSpan={9}
                     className="px-5 py-16 text-center text-sm text-[#003B73]/40"
                   >
-                    No payments found.
+                    No LIVE payments found.
                   </td>
                 </tr>
               )}
