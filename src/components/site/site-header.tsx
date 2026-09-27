@@ -455,7 +455,7 @@ useEffect(() => {
           onClick={closeMenus}
         >
           <Image
-            src="/dngt-header-logo.png"
+            src="/dngt-header.png"
             alt="DNGT"
             width={150}
             height={150}
