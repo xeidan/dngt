@@ -433,18 +433,13 @@ const canContinue =
     setNetworkSwitchError("");
 
     try {
-      const switchedChainId = await switchChainAsync({
+      await switchChainAsync({
         chainId: dngtChain.id,
       });
 
-      if (switchedChainId === dngtChain.id) {
-        setNetworkSwitchConfirmed(true);
-        setPaymentError("");
-        setNotice("Base Mainnet selected. You can continue to payment.");
-      } else {
-        setNetworkSwitchConfirmed(false);
-        setNetworkSwitchError("Please switch your wallet to Base Mainnet.");
-      }
+      setNetworkSwitchError("");
+      setPaymentError("");
+      setNotice("Base Mainnet selected. You can continue to payment.");
     } catch (error) {
       const err = error as {
         shortMessage?: string;
