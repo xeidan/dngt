@@ -10,11 +10,13 @@ function isAuthorized(request: Request): boolean {
   const settlementSecret =
     process.env.DNGT_SETTLEMENT_CRON_SECRET;
 
-  const authorization = request.headers.get("authorization");
-  const customSecret = request.headers.get(
-    "x-dngt-settlement-secret",
-  );
+  const authorization =
+    request.headers.get("authorization");
 
+  const customSecret =
+    request.headers.get("x-dngt-settlement-secret");
+
+  // Vercel Cron
   if (
     cronSecret &&
     authorization === `Bearer ${cronSecret}`
@@ -22,6 +24,7 @@ function isAuthorized(request: Request): boolean {
     return true;
   }
 
+  // Existing internal/manual trigger
   if (
     settlementSecret &&
     customSecret === settlementSecret
@@ -32,7 +35,7 @@ function isAuthorized(request: Request): boolean {
   return false;
 }
 
-export async function GET(request: Request) {
+async function handleSettlement(request: Request) {
   if (!isAuthorized(request)) {
     return NextResponse.json(
       { error: "Unauthorized" },
@@ -67,6 +70,10 @@ export async function GET(request: Request) {
   }
 }
 
+export async function GET(request: Request) {
+  return handleSettlement(request);
+}
+
 export async function POST(request: Request) {
-  return GET(request);
+  return handleSettlement(request);
 }
