@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useDisconnect } from "wagmi";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 
 import { useDngtAccess } from "@/hooks/use-dngt-access";
 import { createClient } from "@/lib/supabase/client";
@@ -95,6 +96,7 @@ const socials = [
 ];
 
 export default function SiteHeader({ active }: SiteHeaderProps) {
+  const { openConnectModal } = useConnectModal();
   const {
     address,
     shortAddress,
@@ -170,20 +172,19 @@ useEffect(() => {
   const connectWallet = () => {
     setAccountOpen(false);
 
-    window.dispatchEvent(
-      new CustomEvent("dngt:connect-wallet"),
-    );
+    openConnectModal?.();
   };
 
-  const handleWalletClick = () => {
-    setAccountOpen(false);
+ const handleWalletClick = () => {
+  setAccountOpen(false);
 
-    if (hasWallet) {
-      disconnect();
-    } else {
-      connectWallet();
-    }
-  };
+  if (hasWallet) {
+    disconnect();
+    return;
+  }
+
+  connectWallet();
+};
 
   /*
    * ------------------------------------------------------------

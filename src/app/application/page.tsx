@@ -22,7 +22,6 @@ import {
   Copy,
 } from "lucide-react";
 
-import { appKit } from "@/lib/web3/appkit";
 
 import {
   useAccount,
@@ -30,6 +29,7 @@ import {
   useWaitForTransactionReceipt,
   useWriteContract,
 } from "wagmi";
+import { useConnectModal } from "@rainbow-me/rainbowkit";
 
 import { dngtChain } from "@/lib/web3/config";
 import { parseUnits } from "viem";
@@ -238,6 +238,9 @@ export default function ApplicationPage() {
 
   const { address, isConnected, chainId } =
     useAccount();
+
+  const { openConnectModal } =
+    useConnectModal();
 
   const {
     switchChain,
@@ -696,7 +699,7 @@ const canContinue =
     if (isConnected && address) {
       setShowReview(true);
     } else {
-      await appKit.open();
+      openConnectModal?.();
     }
   } catch (error) {
     setQuoteError(
@@ -1493,7 +1496,7 @@ console.log(
                   <button
                     type="button"
                     onClick={() =>
-                      appKit.open()
+                      openConnectModal?.()
                     }
                     className="group w-full border border-[#003B73]/10 bg-white px-5 py-4 text-left transition hover:border-[#003B73]/30 hover:bg-[#F4F4F0]"
                   >

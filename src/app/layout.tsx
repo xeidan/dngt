@@ -2,11 +2,19 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Web3Provider } from "@/components/providers/web3-provider";
 
-
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.NODE_ENV === "development"
+        ? "http://localhost:3001"
+        : "https://dngt.io"),
+  ),
+
   title: "DNGT — The Meme IPO | Presale",
+
   description:
-  "DNGT — The Meme IPO. An independent digital asset concept inspired by the Dangote Refinery IPO. The DNGT presale is now live at ₦5.25 per token. Trading opens October 13, 2026.",
+    "DNGT — The Meme IPO. An independent digital asset concept inspired by the Dangote Refinery IPO. The DNGT presale is now live at ₦5.25 per token. Trading opens October 13, 2026.",
+
   keywords: [
     "DNGT",
     "DNGT token",
@@ -56,9 +64,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Web3Provider>
-          {children}
-        </Web3Provider>
+        <Web3Provider>{children}</Web3Provider>
       </body>
     </html>
   );

@@ -1,52 +1,27 @@
 "use client";
 
-import {
-  QueryClient,
-  QueryClientProvider,
-} from "@tanstack/react-query";
+import "@rainbow-me/rainbowkit/styles.css";
 
-import {
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-
+import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState, type ReactNode } from "react";
 import { WagmiProvider } from "wagmi";
 
-import { wagmiAdapter } from "@/lib/web3/config";
-import { appKit } from "@/lib/web3/appkit";
+import { wagmiConfig } from "@/lib/web3/config";
 
 export function Web3Provider({
   children,
 }: {
   children: ReactNode;
 }) {
-  const [queryClient] = useState(
-    () => new QueryClient(),
-  );
-
-  useEffect(() => {
-    const handleConnectWallet = () => {
-      appKit.open();
-    };
-
-    window.addEventListener(
-      "dngt:connect-wallet",
-      handleConnectWallet,
-    );
-
-    return () => {
-      window.removeEventListener(
-        "dngt:connect-wallet",
-        handleConnectWallet,
-      );
-    };
-  }, []);
+  const [queryClient] = useState(() => new QueryClient());
 
   return (
-    <WagmiProvider config={wagmiAdapter.wagmiConfig}>
+    <WagmiProvider config={wagmiConfig}>
       <QueryClientProvider client={queryClient}>
-        {children}
+        <RainbowKitProvider modalSize="compact">
+          {children}
+        </RainbowKitProvider>
       </QueryClientProvider>
     </WagmiProvider>
   );
