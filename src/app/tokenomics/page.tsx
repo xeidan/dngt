@@ -1018,7 +1018,7 @@ export default async function TransparencyPage() {
             <div>
 
               <Image
-                src="/dngt-footer-logo.png"
+                src="/logo-2.png"
                 alt="DNGT"
                 width={180}
                 height={60}
