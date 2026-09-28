@@ -1,4 +1,12 @@
 import { getDefaultConfig } from "@rainbow-me/rainbowkit";
+import {
+  binanceWallet,
+  injectedWallet,
+  metaMaskWallet,
+  phantomWallet,
+  trustWallet,
+  walletConnectWallet,
+} from "@rainbow-me/rainbowkit/wallets";
 import { base } from "wagmi/chains";
 
 export const dngtChain = base;
@@ -17,9 +25,7 @@ if (!projectId) {
 
 const appUrl =
   process.env.NEXT_PUBLIC_APP_URL ||
-  (process.env.NODE_ENV === "development"
-    ? "http://localhost:3001"
-    : "https://dngt.io");
+  "https://dngt.io";
 
 export const wagmiConfig = getDefaultConfig({
   appName: "DNGT",
@@ -28,5 +34,20 @@ export const wagmiConfig = getDefaultConfig({
   appIcon: "https://dngt.io/dngt-icon.png",
   projectId,
   chains: [dngtChain],
+
+  wallets: [
+    {
+      groupName: "Recommended",
+      wallets: [
+        metaMaskWallet,
+        trustWallet,
+        binanceWallet,
+        phantomWallet,
+        injectedWallet,
+        walletConnectWallet,
+      ],
+    },
+  ],
+
   ssr: true,
 });
