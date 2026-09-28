@@ -184,6 +184,74 @@ function shortenAddress(address: string) {
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
 }
 
+function getFriendlyWalletError(error: unknown) {
+  const err = error as {
+    code?: number | string;
+    shortMessage?: string;
+    message?: string;
+  };
+
+  const code = String(err.code ?? "");
+  const message = `${err.shortMessage ?? ""} ${err.message ?? ""}`.toLowerCase();
+
+  if (
+    code === "4001" ||
+    message.includes("user rejected") ||
+    message.includes("user denied") ||
+    message.includes("user cancelled") ||
+    message.includes("user canceled") ||
+    message.includes("denied transaction") ||
+    message.includes("rejected the request")
+  ) {
+    return "The transaction was cancelled in your wallet. Nothing was charged. When you are ready, try again.";
+  }
+
+  if (
+    message.includes("insufficient funds") ||
+    message.includes("insufficient balance") ||
+    message.includes("exceeds balance") ||
+    message.includes("not enough")
+  ) {
+    return "Your wallet does not have enough funds for this payment. Make sure you have enough Base USDC for the purchase and a small amount of ETH on Base for the network fee.";
+  }
+
+  if (
+    message.includes("chain") ||
+    message.includes("network") ||
+    message.includes("wrong network") ||
+    message.includes("unsupported chain")
+  ) {
+    return "Your wallet is on the wrong network. DNGT purchases use USDC on Base Mainnet. Switch your wallet to Base and try again.";
+  }
+
+  if (
+    message.includes("wallet is locked") ||
+    message.includes("wallet locked")
+  ) {
+    return "Your wallet is locked. Unlock it and try again.";
+  }
+
+  if (
+    message.includes("connector") ||
+    message.includes("provider") ||
+    message.includes("disconnected") ||
+    message.includes("no provider")
+  ) {
+    return "Your wallet connection was interrupted. Reconnect your wallet on Base Mainnet and try again.";
+  }
+
+  if (
+    message.includes("rpc") ||
+    message.includes("timeout") ||
+    message.includes("timed out") ||
+    message.includes("network request")
+  ) {
+    return "Your wallet or the Base network did not respond in time. Check your connection, make sure you are on Base Mainnet, and try again.";
+  }
+
+  return "We could not complete this step. Your wallet has not been charged unless the transaction was confirmed on Base. Check your wallet and Base network, then try again.";
+}
+
 function isValidNumericInput(value: string) {
   return /^\d*\.?\d*$/.test(value);
 }
@@ -229,6 +297,9 @@ export default function ApplicationPage() {
     useState("");
 
   const [copiedUsdcAddress, setCopiedUsdcAddress] =
+    useState(false);
+
+  const [copiedDngtAddress, setCopiedDngtAddress] =
     useState(false);
 
   const [paymentComplete, setPaymentComplete] =
@@ -970,48 +1041,8 @@ console.log(
         "Transaction submitted. Waiting for blockchain confirmation...",
       );
     } catch (error) {
-      const err = error as {
-        shortMessage?: string;
-        message?: string;
-        code?: number | string;
-      };
-
-      const message =
-        err.shortMessage ||
-        err.message ||
-        "";
-
-      const rejected =
-        err.code === 4001 ||
-        message
-          .toLowerCase()
-          .includes("user rejected") ||
-        message
-          .toLowerCase()
-          .includes("user denied") ||
-        message
-          .toLowerCase()
-          .includes("user cancelled") ||
-        message
-          .toLowerCase()
-          .includes("user canceled") ||
-        message
-          .toLowerCase()
-          .includes(
-            "denied transaction",
-          );
-
-      if (rejected) {
-        setPaymentError(
-          "Transaction cancelled.",
-        );
-        setNotice("");
-      } else {
-        setPaymentError(
-          message ||
-            "Unable to start USDC payment.",
-        );
-      }
+      setPaymentError(getFriendlyWalletError(error));
+      setNotice("");
     } finally {
       setPaymentLoading(false);
     }
@@ -1109,8 +1140,7 @@ console.log(
     }
 
     setPaymentError(
-      transactionReceiptError?.message ||
-        "The USDC transaction failed or was reverted.",
+      getFriendlyWalletError(transactionReceiptError),
     );
 
     setNotice("");
@@ -1191,9 +1221,7 @@ console.log(
       } catch (error) {
         if (!cancelled) {
           setPaymentError(
-            error instanceof Error
-              ? error.message
-              : "Unable to verify payment.",
+            "We could not finish verifying the payment yet. If your Base transaction is confirmed, do not send another payment. We will continue checking the transaction automatically. If the transaction was not confirmed, you can try again.",
           );
         }
       } finally {
@@ -1215,12 +1243,27 @@ console.log(
     quote,
   ]);
 
+  async function copyDngtAddress() {
+    try {
+      await navigator.clipboard.writeText(DNGT_TOKEN_ADDRESS);
+      setCopiedDngtAddress(true);
+      window.setTimeout(
+        () => setCopiedDngtAddress(false),
+        1800,
+      );
+    } catch {
+      setCopiedDngtAddress(false);
+    }
+  }
+
   async function addDngtToWallet() {
     setPaymentError("");
     setNotice("");
 
     if (!mounted || !isConnected) {
-      setPaymentError("Connect your wallet first.");
+      setPaymentError(
+        "Connect your wallet first. Your DNGT purchase is not affected.",
+      );
       return;
     }
 
@@ -1229,7 +1272,7 @@ console.log(
         await switchChainAsync({ chainId: dngtChain.id });
       } catch {
         setPaymentError(
-          "Switch to Base Mainnet before adding DNGT to your wallet.",
+          "Please switch to Base Mainnet before adding DNGT to your wallet. Your settled DNGT remains on-chain.",
         );
         return;
       }
@@ -1247,8 +1290,8 @@ console.log(
     ).ethereum;
 
     if (!ethereum) {
-      setPaymentError(
-        "Automatic token import is not supported by this wallet. Add DNGT manually using contract address 0x888109e603F87a6AC75a0115d54316b3eAe9125d.",
+      setNotice(
+        "Your wallet does not support automatic token import. Your DNGT is already on-chain. Use the token details below to add it manually.",
       );
       return;
     }
@@ -1271,20 +1314,18 @@ console.log(
         setNotice(
           "$DNGT has been added to your wallet. Your settled DNGT balance is already on-chain.",
         );
+        setPaymentError("");
       } else {
         setNotice(
-          "Token import was cancelled. Your DNGT is still safely in your wallet; you can add it manually with the contract address.",
+          "No changes were made in your wallet. Your DNGT is still on-chain and can be added manually using the token details below.",
         );
+        setPaymentError("");
       }
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Unable to add DNGT automatically.";
-
-      setPaymentError(
-        `${message} If your wallet does not support automatic import, add DNGT manually using 0x888109e603F87a6AC75a0115d54316b3eAe9125d.`,
+    } catch {
+      setNotice(
+        "Your wallet does not support automatic DNGT import here. Your DNGT is already on-chain; use the token details below to add it manually.",
       );
+      setPaymentError("");
     }
   }
 
@@ -1536,24 +1577,40 @@ console.log(
             {inputMode === "NGN" &&
               !fxRate &&
               !fxLoading && (
-                <p className="mt-4 text-[10px] font-bold text-red-600">
-                  Current USDC/NGN rate is
-                  unavailable. Please try
-                  again.
-                </p>
+                <div className="mt-4 border border-[#003B73]/10 bg-white px-4 py-3">
+                  <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[#003B73]">
+                    RATE TEMPORARILY UNAVAILABLE
+                  </p>
+                  <p className="mt-1 text-[10px] font-medium leading-4 text-[#003B73]/55">
+                    We cannot safely calculate the live USDC equivalent right now.
+                    Please try again in a moment. No payment has been requested.
+                  </p>
+                </div>
               )}
 
             {aboveMaximum && (
-              <p className="mt-4 text-[10px] font-bold text-red-600">
-                Maximum primary purchase is
-                ₦10.7625B.
-              </p>
+              <div className="mt-4 border border-[#003B73]/10 bg-white px-4 py-3">
+                <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[#003B73]">
+                  PURCHASE LIMIT
+                </p>
+                <p className="mt-1 text-[10px] font-medium leading-4 text-[#003B73]/55">
+                  The maximum primary purchase is ₦10.7625B. Reduce your amount to continue.
+                </p>
+              </div>
             )}
 
             {quoteError && (
-              <p className="mt-4 text-[10px] font-bold text-red-600">
-                {quoteError}
-              </p>
+              <div className="mt-4 border border-amber-200 bg-amber-50 px-4 py-3">
+                <p className="text-[9px] font-black uppercase tracking-[0.12em] text-amber-800">
+                  WE COULD NOT PREPARE YOUR QUOTE
+                </p>
+                <p className="mt-1 text-[10px] font-medium leading-4 text-amber-900/70">
+                  {quoteError}
+                </p>
+                <p className="mt-2 text-[9px] font-bold leading-4 text-amber-900/60">
+                  No payment has been requested. Please check your amount and try again.
+                </p>
+              </div>
             )}
 
             <button
@@ -1806,21 +1863,79 @@ console.log(
                 )}
               </div>
 
+              {/* PAYMENT GUIDANCE */}
+              <div className="mt-5 border border-[#003B73]/10 bg-white px-4 py-4">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center bg-[#F5E900] text-[#003B73]">
+                    <ShieldCheck size={14} strokeWidth={2.5} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[9px] font-black uppercase tracking-[0.12em] text-[#003B73]">
+                      BEFORE YOU PAY
+                    </p>
+                    <p className="mt-1 text-[9px] font-medium leading-4 text-[#003B73]/55">
+                      Pay only with <strong>USDC on Base Mainnet</strong>. Do not send USDC from Ethereum, Arbitrum, BNB Chain, or another network. Keep a small amount of ETH on Base for the network fee.
+                    </p>
+                    <div className="mt-3 space-y-2 text-[8px] font-black uppercase tracking-[0.08em] text-[#003B73]/45">
+                      <div className="flex items-center justify-between gap-3">
+                        <span>NETWORK</span>
+                        <span className="text-[#003B73]">BASE MAINNET</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span>PAYMENT TOKEN</span>
+                        <span className="text-[#003B73]">USDC</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span>USDC CONTRACT</span>
+                        <button
+                          type="button"
+                          onClick={copyUsdcAddress}
+                          className="inline-flex items-center gap-1.5 text-[#0057A8] hover:underline"
+                        >
+                          <span className="font-mono normal-case tracking-normal">
+                            {shortenAddress(DNGT_USDC_ADDRESS)}
+                          </span>
+                          <Copy size={10} />
+                          {copiedUsdcAddress ? "COPIED" : "COPY"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* ERROR */}
               {paymentError && (
-                <div className="mt-4 border border-red-200 bg-red-50 px-4 py-3">
-                  <p className="text-[9px] font-bold leading-4 text-red-600">
-                    {paymentError}
-                  </p>
+                <div className="mt-4 border border-amber-200 bg-amber-50 px-4 py-3">
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle
+                      size={14}
+                      className="mt-0.5 shrink-0 text-amber-700"
+                    />
+                    <div>
+                      <p className="text-[9px] font-black uppercase tracking-[0.12em] text-amber-800">
+                        ACTION NEEDED
+                      </p>
+                      <p className="mt-1 text-[9px] font-medium leading-4 text-amber-900/75">
+                        {paymentError}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               )}
 
               {/* NOTICE */}
               {notice && (
                 <div className="mt-4 border border-[#0057A8]/15 bg-[#0057A8]/5 px-4 py-3">
-                  <p className="text-[9px] font-bold leading-4 text-[#0057A8]">
-                    {notice}
-                  </p>
+                  <div className="flex items-start gap-2.5">
+                    <Check
+                      size={14}
+                      className="mt-0.5 shrink-0 text-[#0057A8]"
+                    />
+                    <p className="text-[9px] font-bold leading-4 text-[#0057A8]">
+                      {notice}
+                    </p>
+                  </div>
                 </div>
               )}
 
@@ -1843,6 +1958,62 @@ console.log(
                     >
                       VIEW ON BASESCAN
                     </a>
+                  </div>
+                </div>
+              )}
+
+              {paymentComplete && (
+                <div className="mt-4 border border-[#003B73]/10 bg-white px-4 py-4">
+                  <p className="text-[9px] font-black uppercase tracking-[0.14em] text-[#003B73]">
+                    DNGT WALLET DETAILS
+                  </p>
+                  <p className="mt-1 text-[9px] font-medium leading-4 text-[#003B73]/50">
+                    Some wallets do not support automatic token import. Your DNGT is already settled on Base; if it is not visible, add the token manually with these details.
+                  </p>
+
+                  <div className="mt-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-4 border-t border-[#003B73]/10 pt-2.5">
+                      <span className="text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                        TOKEN
+                      </span>
+                      <span className="text-[9px] font-black text-[#003B73]">
+                        DNGT
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 border-t border-[#003B73]/10 pt-2.5">
+                      <span className="text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                        NETWORK
+                      </span>
+                      <span className="text-[9px] font-black text-[#003B73]">
+                        BASE MAINNET
+                      </span>
+                    </div>
+                    <div className="border-t border-[#003B73]/10 pt-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                          CONTRACT
+                        </span>
+                        <button
+                          type="button"
+                          onClick={copyDngtAddress}
+                          className="inline-flex items-center gap-1.5 text-[8px] font-black uppercase tracking-[0.08em] text-[#0057A8] hover:underline"
+                        >
+                          <Copy size={10} />
+                          {copiedDngtAddress ? "COPIED" : "COPY"}
+                        </button>
+                      </div>
+                      <p className="mt-1 break-all font-mono text-[8px] leading-4 text-[#003B73]/60">
+                        {DNGT_TOKEN_ADDRESS}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 border-t border-[#003B73]/10 pt-2.5">
+                      <span className="text-[8px] font-black uppercase tracking-[0.12em] text-[#003B73]/35">
+                        DECIMALS
+                      </span>
+                      <span className="text-[9px] font-black text-[#003B73]">
+                        18
+                      </span>
+                    </div>
                   </div>
                 </div>
               )}
@@ -1885,19 +2056,19 @@ console.log(
                           : settlementLoading
                             ? "SETTLING $DNGT..."
                             : paymentConfirmed
-                              ? "PAYMENT CONFIRMED"
+                              ? "PAYMENT CONFIRMED — CHECKING SETTLEMENT"
                               : paymentAlreadySubmitted
-                              ? "PAYMENT SUBMITTED"
+                              ? "PAYMENT SUBMITTED — CHECKING"
                               : "CONTINUE TO PAYMENT"}
               </button>
 
               <div className="mt-4 flex items-center justify-between border-t border-[#003B73]/10 pt-3">
-                <p className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]/20">
-                  USDC PAYMENT
+                <p className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]/30">
+                  PAY WITH USDC
                 </p>
 
-                <p className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]/20">
-                  {dngtChain.name}
+                <p className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]/30">
+                  BASE MAINNET ONLY
                 </p>
               </div>
             </div>
