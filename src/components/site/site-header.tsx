@@ -443,7 +443,7 @@ useEffect(() => {
           onClick={closeMenus}
         >
           <Image
-            src="/logo-h.png"
+            src="/nav-logo.png"
             alt="DNGT"
             width={150}
             height={150}

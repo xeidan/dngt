@@ -2484,7 +2484,7 @@ useEffect(() => {
       <div>
 
         <Image
-          src="/logo-f.png"
+          src="/nav-logo-b.png"
           alt="DNGT"
           width={150}
           height={150}

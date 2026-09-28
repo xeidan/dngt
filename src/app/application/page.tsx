@@ -1684,7 +1684,7 @@ console.log(
       {/* REVIEW MODAL */}
       {showReview && quote && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#003B73]/65 p-4 backdrop-blur-[2px]">
-          <div className="my-8 w-full max-w-xl border border-[#003B73]/15 bg-[#F4F4F0] shadow-[0_18px_50px_rgba(0,59,115,0.18)]">
+          <div className="my-4 flex max-h-[calc(100vh-2rem)] w-full max-w-xl flex-col overflow-hidden border border-[#003B73]/15 bg-[#F4F4F0] shadow-[0_18px_50px_rgba(0,59,115,0.18)] md:my-8 md:max-h-[calc(100vh-4rem)]">
             {/* HEADER */}
             <div className="flex items-center justify-between border-b border-[#003B73]/10 bg-white px-6 py-5 md:px-7">
               <div>
@@ -1707,7 +1707,7 @@ console.log(
             </div>
 
             {/* BODY */}
-            <div className="p-6 md:p-7">
+            <div className="min-h-0 flex-1 overflow-y-auto p-6 md:p-7">
               {/* PURCHASE SUMMARY */}
               <div className="border border-[#003B73]/10 bg-white">
                 <div className="grid grid-cols-2">
