@@ -2,24 +2,38 @@ import { NextResponse } from "next/server";
 import { processDngtSettlementQueue } from "@/lib/server/dngt-settlement-worker";
 
 export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
-export async function POST(request: Request) {
-  const expectedSecret = process.env.DNGT_SETTLEMENT_CRON_SECRET;
+function isAuthorized(request: Request): boolean {
+  const cronSecret = process.env.CRON_SECRET;
+  const settlementSecret =
+    process.env.DNGT_SETTLEMENT_CRON_SECRET;
 
-  if (!expectedSecret) {
-    console.error(
-      "[DNGT settlement] DNGT_SETTLEMENT_CRON_SECRET is not configured",
-    );
+  const authorization = request.headers.get("authorization");
+  const customSecret = request.headers.get(
+    "x-dngt-settlement-secret",
+  );
 
-    return NextResponse.json(
-      { error: "Settlement service is not configured" },
-      { status: 503 },
-    );
+  if (
+    cronSecret &&
+    authorization === `Bearer ${cronSecret}`
+  ) {
+    return true;
   }
 
-  const providedSecret = request.headers.get("x-dngt-settlement-secret");
+  if (
+    settlementSecret &&
+    customSecret === settlementSecret
+  ) {
+    return true;
+  }
 
-  if (!providedSecret || providedSecret !== expectedSecret) {
+  return false;
+}
+
+export async function GET(request: Request) {
+  if (!isAuthorized(request)) {
     return NextResponse.json(
       { error: "Unauthorized" },
       { status: 401 },
@@ -27,21 +41,32 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await processDngtSettlementQueue(10);
+    const result =
+      await processDngtSettlementQueue(10);
 
     return NextResponse.json({
-      ok: true,
-      ...result,
+      success: true,
+      result,
     });
   } catch (error) {
-    console.error("[DNGT settlement] Worker failed:", error);
+    console.error(
+      "[DNGT settlement] Queue processing failed:",
+      error,
+    );
 
     return NextResponse.json(
       {
-        ok: false,
-        error: "Settlement worker failed",
+        success: false,
+        error:
+          error instanceof Error
+            ? error.message
+            : "Settlement worker failed",
       },
       { status: 500 },
     );
   }
+}
+
+export async function POST(request: Request) {
+  return GET(request);
 }
