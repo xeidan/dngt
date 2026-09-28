@@ -1,6 +1,7 @@
 "use client";
 
 import SiteHeader from "@/components/site/site-header";
+import SiteFooter from "@/components/site/site-footer";
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Image from "next/image";
@@ -26,8 +27,7 @@ import {
  */
 
 const TOTAL_SUPPLY = 4_100_000_000;
-
-// Initial supply. Unsold presale tokens are burned after the presale.
+const DNGT_CONTRACT = "0x888109e603F87a6AC75a0115d54316b3eAe9125d";
 
 
 const PRIMARY_SALE = 2_050_000_000; // 50%
@@ -469,6 +469,8 @@ useEffect(() => {
         ============================================================ */}
 
         <SiteHeader active="home" />
+
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@graph": [{ "@type": "Organization", "@id": "https://dngt.io/#organization", name: "DNGT — The Meme IPO", url: "https://dngt.io/", logo: "https://dngt.io/logo-1.png" }, { "@type": "WebSite", "@id": "https://dngt.io/#website", url: "https://dngt.io/", name: "DNGT — The Meme IPO", publisher: { "@id": "https://dngt.io/#organization" } }] }) }} />
 
         {/* ============================================================
             HERO
@@ -1673,7 +1675,7 @@ useEffect(() => {
         >
           $DNGT is an independent meme token inspired by
           the Dangote IPO moment. The project starts with
-          4.1 billion tokens. Unsold presale tokens are burned.
+          4.1 billion tokens. New DNGT tokens cannot be minted.
         </p>
 
 
@@ -1860,8 +1862,18 @@ useEffect(() => {
 
           <p className="mt-3 text-sm font-medium leading-6 text-black/45">
             2.05B DNGT is available through the primary sale at ₦5.25 each.
-            Unsold presale tokens are burned after the presale.
+            The DNGT supply is fixed. New tokens cannot be minted.
           </p>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <a href={`https://basescan.org/address/${DNGT_CONTRACT}`} target="_blank" rel="noreferrer" className="inline-flex items-center justify-between border border-[#003B73]/15 px-4 py-3 text-[8px] font-black tracking-[0.12em] transition hover:bg-[#003B73] hover:text-white">VIEW CONTRACT <ArrowUpRight size={13} /></a>
+            <a href={`https://basescan.org/address/${DNGT_CONTRACT}#code`} target="_blank" rel="noreferrer" className="inline-flex items-center justify-between border border-[#003B73] bg-[#003B73] px-4 py-3 text-[8px] font-black tracking-[0.12em] text-white transition hover:bg-[#0057A8]">VERIFY CONTRACT <ArrowUpRight size={13} /></a>
+          </div>
+
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="border border-[#003B73]/10 bg-[#F4F4F0] p-4"><div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/40">LIQUIDITY</div><div className="mt-2 text-lg font-black">615M DNGT</div><p className="mt-1 text-[8px] font-medium leading-4 text-black/45">Liquidity allocation is locked for the project.</p></div>
+            <div className="border border-[#003B73]/10 bg-[#F4F4F0] p-4"><div className="text-[7px] font-black tracking-[0.18em] text-[#003B73]/40">TEAM</div><div className="mt-2 text-lg font-black">410M DNGT</div><p className="mt-1 text-[8px] font-medium leading-4 text-black/45">Team tokens are vested over a 3-year strategy.</p></div>
+          </div>
 
         </div>
 
@@ -1888,10 +1900,10 @@ useEffect(() => {
           </div>
 
           <p className="mt-3 max-w-2xl text-xl font-black uppercase leading-tight tracking-[-0.05em] sm:text-2xl md:text-3xl">
-            4.1B IS THE START.
+            4.1B IS THE TOTAL SUPPLY.
             <br />
             <span className="text-[#F5E900]">
-              UNSOLD PRESALE IS BURNED.
+              NEW TOKENS CANNOT BE MINTED.
             </span>
           </p>
 
@@ -2194,80 +2206,7 @@ useEffect(() => {
 </section>
 
 
-        {/* ============================================================
-    FINAL CTA
-============================================================ */}
 
-<section className="bg-[#0057A8] text-white">
-  <div className="mx-auto max-w-[1500px] px-5 py-20 sm:py-24 md:px-8 lg:py-32">
-
-    <div className="grid gap-10 lg:grid-cols-[1fr_0.7fr] lg:items-end">
-
-      <div>
-        <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-          READY?
-        </div>
-
-        <h2
-          data-reveal
-          className="mt-5 text-[clamp(4rem,10vw,10rem)] font-black uppercase leading-[0.76] tracking-[-0.1em]"
-        >
-          GET
-          <br />
-          <span className="text-[#F5E900]">
-            $DNGT.
-          </span>
-        </h2>
-      </div>
-
-      <div
-        data-reveal
-        className="max-w-md lg:pb-3"
-      >
-        <p className="text-xl font-black leading-tight tracking-[-0.03em] sm:text-2xl">
-          Create an account. Verify your email. Connect your wallet. Buy at ₦5.25.
-        </p>
-
-        <p className="mt-4 text-sm leading-6 text-white/55 sm:text-base sm:leading-7">
-          After your USDC payment is confirmed, your DNGT is sent to your wallet.
-          Presale tokens unlock 25% on October 13, then 25% each month for three months.
-        </p>
-
-        <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-
-          <a
-            href="/application"
-            className="group inline-flex items-center justify-center gap-3 bg-[#F5E900] px-6 py-4 text-[9px] font-black tracking-[0.16em] text-[#003B73] transition hover:bg-white"
-          >
-            GET $DNGT
-            <ArrowRight
-              size={15}
-              className="transition-transform group-hover:translate-x-1"
-            />
-          </a>
-
-          <a
-            href="#how-it-works"
-            className="inline-flex items-center justify-center gap-3 border border-white/30 px-6 py-4 text-[9px] font-black tracking-[0.16em] text-white transition hover:bg-white hover:text-[#003B73]"
-          >
-            HOW IT WORKS
-          </a>
-
-        </div>
-      </div>
-
-    </div>
-
-    <div className="mt-14 border-t border-white/15 pt-6">
-      <p className="max-w-3xl text-[8px] font-black uppercase leading-5 tracking-[0.12em] text-white/30">
-        $DNGT is an independent meme token inspired by the Dangote
-        Refinery IPO. It is not a Dangote Refinery share and is not
-        issued by Dangote.
-      </p>
-    </div>
-
-  </div>
-</section>
 
 
 {/* ============================================================
@@ -2349,8 +2288,8 @@ useEffect(() => {
 
             <p className="text-sm font-medium leading-6 text-black/50">
               The ₦5.25 primary price and the allocation shown on this website
-              describe the current DNGT project structure. The 4.1B figure is the
-              initial supply because unsold presale tokens are burned after the presale.
+              describe the current DNGT project structure. The total DNGT supply is
+              fixed at 4.1B and new DNGT tokens cannot be minted.
             </p>
 
             <p className="text-sm font-medium leading-6 text-black/50">
@@ -2427,201 +2366,7 @@ useEffect(() => {
     FOOTER
 ============================================================ */}
 
-<footer className="bg-[#003B73] text-white">
-
-  <div className="mx-auto max-w-[1500px] px-5 py-16 md:px-8 lg:py-20">
-
-    {/* BIG FOOTER STATEMENT */}
-
-    <div
-      data-reveal
-      className="border-b border-white/10 pb-14"
-    >
-
-      <div className="flex flex-col gap-8 md:flex-row md:items-end md:justify-between">
-
-        <div>
-
-          <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-            SEE YOU THERE.
-          </div>
-
-          <h2 className="mt-5 text-5xl font-black uppercase leading-[0.8] tracking-[-0.08em] md:text-7xl lg:text-8xl">
-            OCTOBER
-            <br />
-            <span className="text-[#F5E900]">
-              13.
-            </span>
-          </h2>
-
-        </div>
-
-        <div className="max-w-xs text-[9px] font-black uppercase leading-5 tracking-[0.12em] text-white/30 md:text-right">
-          BUY.
-          <br />
-          CONNECT WALLET.
-
-            <span>BUY.</span>
-
-            <span>GET $DNGT.</span>
-          <br />
-          WAIT.
-          <br />
-          LAUNCH / UNLOCKS OCTOBER 13.
-        </div>
-
-      </div>
-
-    </div>
-
-
-    {/* MAIN FOOTER */}
-
-    <div className="grid gap-12 py-12 md:grid-cols-[1fr_auto]">
-
-      {/* BRAND */}
-
-      <div>
-
-        <Image
-          src="/logo-1.png"
-          alt="DNGT"
-          width={150}
-          height={150}
-          loading="lazy"
-          className="h-auto w-[105px] object-contain"
-        />
-
-        <p className="mt-5 max-w-sm text-[9px] font-black uppercase leading-5 tracking-[0.1em] text-white/30">
-          DANGOTE BUILT A REFINERY.
-          <br />
-          WE BUILT A MEME.
-        </p>
-
-
-        {/* SOCIALS */}
-
-        <div className="mt-7 flex flex-wrap gap-2">
-
-          <a
-            href="https://x.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
-          >
-            X
-          </a>
-
-          <a
-            href="https://t.me/"
-            target="_blank"
-            rel="noreferrer"
-            className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
-          >
-            TELEGRAM
-          </a>
-
-          <a
-            href="/merch"
-            className="border border-white/15 px-4 py-3 text-[8px] font-black tracking-[0.14em] transition hover:border-[#F5E900] hover:bg-[#F5E900] hover:text-[#003B73]"
-          >
-            MERCH
-          </a>
-
-        </div>
-
-      </div>
-
-
-      {/* NAVIGATION */}
-
-      <div>
-
-        <div className="mb-5 text-[8px] font-black tracking-[0.2em] text-white/25">
-          EXPLORE
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-1">
-
-          {[
-            ["WHAT IS THIS?", "#what-is-this"],
-            ["HOW IT WORKS", "#how-it-works"],
-            ["$DNGT", "#dngt"],
-            ["COMMUNITY", "#community"],
-            ["GET $DNGT", "/application"],
-            ["TOKENOMICS", "/tokenomics"],
-            ["MERCH", "/merch"],
-          ].map(([label, href]) => (
-
-            <a
-              key={label}
-              href={href}
-              className="group flex items-center gap-3 text-[8px] font-black tracking-[0.14em] text-white/45 transition hover:text-[#F5E900]"
-            >
-              <span className="h-1 w-1 bg-[#F5E900] opacity-0 transition group-hover:opacity-100" />
-
-              {label}
-            </a>
-
-          ))}
-
-        </div>
-
-      </div>
-
-    </div>
-
-
-    {/* BOTTOM BAR */}
-
-    <div className="flex flex-col gap-5 border-t border-white/10 pt-6 md:flex-row md:items-center md:justify-between">
-
-      <div className="text-[7px] font-black uppercase tracking-[0.16em] text-white/20">
-        © 2026 DNGT. ALL RIGHTS RESERVED.
-      </div>
-
-      <div className="flex flex-wrap gap-5">
-
-        <a
-          href="#legal"
-          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-        >
-          LEGAL
-        </a>
-
-        <a
-          href="/tokenomics"
-          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-        >
-          TOKENOMICS
-        </a>
-
-        <a
-          href="/merch"
-          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-        >
-          MERCH
-        </a>
-
-        <button
-          type="button"
-          onClick={() =>
-            window.dispatchEvent(
-              new Event("open-cookie-preferences")
-            )
-          }
-          className="text-[7px] font-black uppercase tracking-[0.16em] text-white/25 transition hover:text-white"
-        >
-          COOKIE PREFERENCES
-        </button>
-
-      </div>
-
-    </div>
-
-  </div>
-
-</footer>
+<SiteFooter />
 
 
 {/* ============================================================

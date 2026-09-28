@@ -2,36 +2,60 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { Web3Provider } from "@/components/providers/web3-provider";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_APP_URL ||
-      (process.env.NODE_ENV === "development"
-        ? "http://localhost:3001"
-        : "https://dngt.io"),
-  ),
+const siteUrl =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  (process.env.NODE_ENV === "development"
+    ? "http://localhost:3001"
+    : "https://dngt.io");
 
-  title: "DNGT — The Meme IPO | Presale",
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+
+  title: {
+    default: "DNGT — The Meme IPO | DNGT Token",
+    template: "%s | DNGT — The Meme IPO",
+  },
 
   description:
-    "DNGT — The Meme IPO. An independent digital asset concept inspired by the Dangote Refinery IPO. The DNGT presale is now live at ₦5.25 per token. Trading opens October 13, 2026.",
+    "DNGT — The Meme IPO. An independent digital asset project inspired by the cultural moment surrounding the Dangote Refinery IPO. Explore the DNGT token, presale, tokenomics and community. Trading opens October 13, 2026.",
 
   keywords: [
     "DNGT",
     "DNGT token",
+    "DNGT crypto",
     "DNGT presale",
+    "DNGT Meme IPO",
     "The Meme IPO",
-    "crypto presale",
-    "Base",
-    "Nigeria crypto",
-    "Dangote",
+    "DNGT Base",
+    "DNGT cryptocurrency",
+    "crypto token",
+    "Base crypto",
   ],
 
+  authors: [{ name: "DNGT — The Meme IPO" }],
+  creator: "DNGT — The Meme IPO",
+  publisher: "DNGT — The Meme IPO",
+
+  applicationName: "DNGT — The Meme IPO",
+
+  alternates: {
+    canonical: "/",
+  },
+
+  icons: {
+    icon: "/dngt-favicon-512.png",
+    shortcut: "/dngt-favicon-512.png",
+    apple: "/dngt-favicon-512.png",
+  },
+
   openGraph: {
-    title: "DNGT — The Meme IPO | Presale",
-    description:
-      "The DNGT presale is live. Get DNGT at the presale price of $0.00375. Trading opens October 13, 2026.",
     type: "website",
+    url: siteUrl,
+    title: "DNGT — The Meme IPO | DNGT Token",
+    description:
+      "DNGT — The Meme IPO. An independent digital asset project inspired by the cultural moment surrounding the Dangote Refinery IPO. Explore the DNGT token, presale and tokenomics.",
     siteName: "DNGT — The Meme IPO",
+    locale: "en_US",
     images: [
       {
         url: "/dngt-og.png",
@@ -44,15 +68,22 @@ export const metadata: Metadata = {
 
   twitter: {
     card: "summary_large_image",
-    title: "DNGT — The Meme IPO | Presale",
+    title: "DNGT — The Meme IPO | DNGT Token",
     description:
-      "The DNGT presale is live at $0.00375. Trading opens October 13, 2026.",
-    images: ["/logo-h.png"],
+      "DNGT — The Meme IPO. Explore the DNGT token, presale and tokenomics. Trading opens October 13, 2026.",
+    images: ["/dngt-og.png"],
   },
 
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
   },
 };
 

@@ -70,29 +70,33 @@ function welcomeEmailHtml(name: string) {
         "
       >
 
-        <div
-          style="
-            font-size:30px;
-            line-height:1;
-            font-weight:900;
-            letter-spacing:-1.5px;
-            color:#ffffff;
-          "
-        >
-          DNGT<span style="color:#F5E900;">.</span>
-        </div>
+        <div style="text-align:center;">
+          <img
+            src="https://dngt.io/logo-1.png"
+            alt="DNGT"
+            width="140"
+            style="
+              display:block;
+              width:140px;
+              max-width:100%;
+              height:auto;
+              margin:0 auto;
+              border:0;
+            "
+          />
 
-        <div
-          style="
-            margin-top:9px;
-            font-size:8px;
-            line-height:1;
-            font-weight:900;
-            letter-spacing:2px;
-            color:rgba(255,255,255,0.45);
-          "
-        >
-          THE MEME IPO
+          <div
+            style="
+              margin-top:12px;
+              font-size:8px;
+              line-height:1;
+              font-weight:900;
+              letter-spacing:2px;
+              color:rgba(255,255,255,0.45);
+            "
+          >
+            THE MEME IPO
+          </div>
         </div>
 
       </div>

@@ -38,6 +38,7 @@ const supabase = createClient(
 
 type PendingPurchase = {
   id: string;
+  user_id: string | null;
   purchase_reference: string;
   wallet_address: string;
   token_amount: string | number;
@@ -299,7 +300,7 @@ export async function processDngtSettlementQueue(
   } = await supabase
     .from("purchases")
     .select(
-      "id,purchase_reference,wallet_address,token_amount,dngt_settlement_status,dngt_settlement_attempts,dngt_settlement_tx_hash",
+      "id,user_id,purchase_reference,wallet_address,token_amount,dngt_settlement_status,dngt_settlement_attempts,dngt_settlement_tx_hash",
     )
     .eq("dngt_settlement_status", "SUBMITTING")
     .eq("payment_status", "CONFIRMED")
@@ -358,7 +359,7 @@ export async function processDngtSettlementQueue(
   const { data, error } = await supabase
     .from("purchases")
     .select(
-      "id,purchase_reference,wallet_address,token_amount,dngt_settlement_status,dngt_settlement_attempts,dngt_settlement_tx_hash",
+      "id,user_id,purchase_reference,wallet_address,token_amount,dngt_settlement_status,dngt_settlement_attempts,dngt_settlement_tx_hash",
     )
     .in("dngt_settlement_status", [
       "PENDING",
@@ -591,7 +592,7 @@ async function reconcileConfirmedCredits(limit = 20) {
   const { data, error } = await supabase
     .from("purchases")
     .select(
-      "id,dngt_settlement_tx_hash,dngt_settlement_status,payment_status,token_status",
+      "id,user_id,dngt_settlement_tx_hash,dngt_settlement_status,payment_status,token_status",
     )
     .eq("dngt_settlement_status", "CONFIRMED")
     .eq("payment_status", "CONFIRMED")
@@ -657,6 +658,270 @@ async function reconcileConfirmedCredits(limit = 20) {
 }
 
 /**
+ * Send the purchase confirmation email after the DNGT settlement
+ * has been confirmed and the user's balance has been credited.
+ *
+ * This is intentionally best-effort: an email failure must NEVER
+ * turn a successful blockchain settlement into a failed settlement.
+ */
+async function sendPurchaseConfirmationEmail(
+  purchaseId: string,
+  transactionHash: Hex | null,
+) {
+  const apiKey = process.env.RESEND_API_KEY;
+
+  if (!apiKey) {
+    console.error(
+      `[DNGT email] RESEND_API_KEY is not configured. Skipping purchase confirmation email for ${purchaseId}.`,
+    );
+    return false;
+  }
+
+  const {
+    data: purchase,
+    error: purchaseError,
+  } = await supabase
+    .from("purchases")
+    .select(
+      "id,user_id,purchase_reference,token_amount,wallet_address,dngt_settlement_tx_hash,purchase_confirmation_email_sent_at",
+    )
+    .eq("id", purchaseId)
+    .maybeSingle();
+
+  if (purchaseError) {
+    throw new Error(
+      `Failed to load purchase for confirmation email ${purchaseId}: ${purchaseError.message}`,
+    );
+  }
+
+  if (!purchase) {
+    throw new Error(
+      `Purchase not found for confirmation email: ${purchaseId}`,
+    );
+  }
+
+  if (purchase.purchase_confirmation_email_sent_at) {
+    return true;
+  }
+
+  if (!purchase.user_id) {
+    console.error(
+      `[DNGT email] Purchase ${purchaseId} has no user_id. Skipping confirmation email.`,
+    );
+    return false;
+  }
+
+  const {
+    data: authUser,
+    error: authError,
+  } = await supabase.auth.admin.getUserById(
+    purchase.user_id,
+  );
+
+  if (authError) {
+    throw new Error(
+      `Failed to load purchaser email for ${purchaseId}: ${authError.message}`,
+    );
+  }
+
+  const email = authUser.user?.email;
+
+  if (!email) {
+    console.error(
+      `[DNGT email] Purchase ${purchaseId} has no purchaser email. Skipping confirmation email.`,
+    );
+    return false;
+  }
+
+  const fullName =
+    typeof authUser.user.user_metadata?.full_name === "string"
+      ? authUser.user.user_metadata.full_name.trim()
+      : "";
+
+  const displayName =
+    fullName ||
+    (typeof authUser.user.user_metadata?.username === "string"
+      ? authUser.user.user_metadata.username.trim()
+      : "") ||
+    "Co-owner";
+
+  const settledHash =
+    transactionHash ||
+    purchase.dngt_settlement_tx_hash ||
+    "";
+
+  const tokenAmount = String(
+    purchase.token_amount,
+  );
+
+  const formattedTokenAmount = Number(
+    tokenAmount,
+  ).toLocaleString("en-US", {
+    maximumFractionDigits: 18,
+  });
+
+  const walletAddress =
+    String(purchase.wallet_address || "");
+
+  const transactionUrl = settledHash
+    ? `https://basescan.org/tx/${settledHash}`
+    : "https://basescan.org";
+
+  const html = `
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DNGT Purchase Confirmed</title>
+</head>
+<body style="margin:0;background:#F4F4F0;font-family:Arial,Helvetica,sans-serif;color:#071A2F;">
+  <div style="padding:40px 16px;">
+    <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid rgba(0,59,115,0.10);">
+      <div style="background:#003B73;padding:30px 32px;text-align:center;">
+        <img
+          src="https://dngt.io/logo-1.png"
+          alt="DNGT"
+          width="140"
+          style="display:block;width:140px;max-width:100%;height:auto;margin:0 auto;border:0;"
+        />
+        <div style="margin-top:12px;font-size:8px;line-height:1;font-weight:900;letter-spacing:2px;color:rgba(255,255,255,0.55);">
+          THE MEME IPO
+        </div>
+      </div>
+
+      <div style="padding:36px 32px;">
+        <div style="font-size:9px;font-weight:900;letter-spacing:2px;color:rgba(0,59,115,0.40);">
+          PURCHASE CONFIRMED
+        </div>
+
+        <h1 style="margin:10px 0 0;font-size:32px;line-height:1.05;letter-spacing:-1px;color:#003B73;">
+          YOUR $DNGT IS IN.
+        </h1>
+
+        <p style="margin:18px 0 0;font-size:14px;line-height:1.7;color:rgba(7,26,47,0.62);">
+          ${displayName.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")},
+          your DNGT purchase has been confirmed and settled on Base.
+        </p>
+
+        <div style="margin-top:28px;border:1px solid rgba(0,59,115,0.10);">
+          <div style="padding:20px;border-bottom:1px solid rgba(0,59,115,0.10);">
+            <div style="font-size:8px;font-weight:900;letter-spacing:1.7px;color:rgba(0,59,115,0.38);">
+              $DNGT RECEIVED
+            </div>
+            <div style="margin-top:7px;font-size:26px;font-weight:900;color:#003B73;">
+              ${formattedTokenAmount} $DNGT
+            </div>
+          </div>
+
+          <div style="padding:20px;border-bottom:1px solid rgba(0,59,115,0.10);">
+            <div style="font-size:8px;font-weight:900;letter-spacing:1.7px;color:rgba(0,59,115,0.38);">
+              PURCHASE REFERENCE
+            </div>
+            <div style="margin-top:7px;font-size:14px;font-weight:900;color:#003B73;">
+              ${purchase.purchase_reference}
+            </div>
+          </div>
+
+          <div style="padding:20px;">
+            <div style="font-size:8px;font-weight:900;letter-spacing:1.7px;color:rgba(0,59,115,0.38);">
+              WALLET
+            </div>
+            <div style="margin-top:7px;font-size:11px;line-height:1.5;word-break:break-all;color:#003B73;">
+              ${walletAddress}
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:28px;">
+          <a
+            href="${transactionUrl}"
+            style="display:inline-block;background:#003B73;color:#ffffff;text-decoration:none;padding:16px 20px;font-size:9px;font-weight:900;letter-spacing:1.5px;"
+          >
+            VIEW SETTLEMENT ON BASESCAN →
+          </a>
+        </div>
+
+        <div style="margin-top:28px;padding-top:22px;border-top:1px solid rgba(0,59,115,0.10);">
+          <p style="margin:0;font-size:10px;line-height:1.7;color:rgba(7,26,47,0.40);">
+            Your purchased $DNGT remains locked until October 13, 2026.
+          </p>
+        </div>
+
+        <div style="margin-top:22px;padding-top:22px;border-top:1px solid rgba(0,59,115,0.10);">
+          <p style="margin:0;font-size:10px;line-height:1.7;color:rgba(7,26,47,0.38);">
+            $DNGT is an independent meme token inspired by the Dangote Refinery IPO
+            and Nigerian internet culture. It is not issued by, sponsored by,
+            endorsed by or affiliated with Dangote Industries.
+          </p>
+        </div>
+      </div>
+
+      <div style="background:#071A2F;padding:26px 32px;">
+        <div style="font-size:8px;font-weight:900;letter-spacing:1.6px;color:rgba(255,255,255,0.45);">
+          THE DNGT TEAM
+        </div>
+        <div style="margin-top:9px;font-size:8px;color:rgba(255,255,255,0.22);">
+          MEMES. CULTURE. COMMUNITY.
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+`;
+
+  const response = await fetch(
+    "https://api.resend.com/emails",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: "The DNGT Team <hello@dngt.io>",
+        to: [email],
+        subject: "YOUR $DNGT PURCHASE IS CONFIRMED.",
+        html,
+      }),
+    },
+  );
+
+  if (!response.ok) {
+    const errorText = await response.text();
+
+    console.error(
+      `[DNGT email] Purchase confirmation failed for ${purchaseId}:`,
+      errorText,
+    );
+
+    return false;
+  }
+
+  const { error: markEmailError } =
+    await supabase
+      .from("purchases")
+      .update({
+        purchase_confirmation_email_sent_at:
+          new Date().toISOString(),
+      })
+      .eq("id", purchaseId)
+      .is(
+        "purchase_confirmation_email_sent_at",
+        null,
+      );
+
+  if (markEmailError) {
+    console.error(
+      `[DNGT email] Email sent but could not mark it as sent for ${purchaseId}: ${markEmailError.message}`,
+    );
+  }
+
+  return true;
+}
+
+/**
  * Mark the purchase as fully settled.
  */
 async function markSettlementConfirmed(
@@ -699,6 +964,24 @@ async function markSettlementConfirmed(
     `[DNGT settlement] Database balance credited for ${purchaseId}:`,
     creditData,
   );
+
+  try {
+    const emailSent =
+      await sendPurchaseConfirmationEmail(
+        purchaseId,
+        transactionHash,
+      );
+
+    console.log(
+      `[DNGT settlement] Purchase confirmation email result for ${purchaseId}:`,
+      emailSent ? "SENT" : "SKIPPED",
+    );
+  } catch (emailError) {
+    console.error(
+      `[DNGT settlement] Purchase confirmation email error for ${purchaseId}:`,
+      emailError,
+    );
+  }
 }
 
 /**

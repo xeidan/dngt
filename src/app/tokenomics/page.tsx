@@ -1,4 +1,5 @@
 import SiteHeader from "@/components/site/site-header";
+import SiteFooter from "@/components/site/site-footer";
 import Link from "next/link";
 import Image from "next/image";
 
@@ -1009,99 +1010,7 @@ export default async function TransparencyPage() {
           FOOTER
       =================================================== */}
 
-      <footer className="bg-[#003B73] px-5 py-12 text-white sm:px-8 lg:px-10">
-
-        <div className="mx-auto max-w-7xl">
-
-          <div className="flex flex-col gap-10 md:flex-row md:items-end md:justify-between">
-
-            <div>
-
-              <Image
-                src="/logo-2.png"
-                alt="DNGT"
-                width={180}
-                height={60}
-                className="h-10 w-auto"
-              />
-
-              <p className="mt-5 max-w-sm text-[9px] font-black leading-relaxed tracking-[0.12em] text-white/40">
-                THE INTERNET GETS AN IPO.
-                <br />
-                WE TURNED IT INTO A MEME.
-              </p>
-
-            </div>
-
-            <div className="flex flex-wrap gap-x-7 gap-y-4">
-
-              <Link
-                href="/"
-                className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
-              >
-                HOME
-              </Link>
-
-              <Link
-                href="/application"
-                className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
-              >
-                GET $DNGT
-              </Link>
-
-              <Link
-                href="/tokenomics"
-                className="text-[8px] font-black tracking-[0.16em] text-[#F5E900]"
-              >
-                TOKENOMICS
-              </Link>
-
-              <Link
-                href="/merch"
-                className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
-              >
-                MERCH
-              </Link>
-
-              <a
-                href="https://x.com/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
-              >
-                X
-              </a>
-
-              <a
-                href="https://t.me/"
-                target="_blank"
-                rel="noreferrer"
-                className="text-[8px] font-black tracking-[0.16em] text-white/55 hover:text-[#F5E900]"
-              >
-                TELEGRAM
-              </a>
-
-            </div>
-          </div>
-
-          <div className="mt-10 flex flex-col gap-3 border-t border-white/10 pt-6 text-[7px] font-black tracking-[0.16em] text-white/25 sm:flex-row sm:items-center sm:justify-between">
-
-            <span>
-              © 2026 DNGT. ALL RIGHTS RESERVED.
-            </span>
-
-            <span className="flex items-center gap-2">
-
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22C55E]" />
-
-              LIVE TRANSPARENCY
-
-            </span>
-
-          </div>
-
-        </div>
-      </footer>
+      <SiteFooter/>
 
     </main>
   );

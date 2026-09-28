@@ -134,7 +134,7 @@ const DNGT_TOKEN_ADDRESS =
   "0x888109e603F87a6AC75a0115d54316b3eAe9125d" as `0x${string}`;
 const DNGT_TOKEN_SYMBOL = "DNGT";
 const DNGT_TOKEN_DECIMALS = 18;
-const DNGT_TOKEN_IMAGE = "https://dngt.io/dngt-icon.png";
+const DNGT_TOKEN_IMAGE = "https://dngt.io/dngt-token-logo.png";
 
 /*
  * The primary-sale minimum is ₦5.25.

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import SiteHeader from "@/components/site/site-header";
+import SiteFooter from "@/components/site/site-footer";
 
 type Product = {
   name: string;
@@ -599,124 +600,7 @@ export default function MerchPage() {
           FOOTER
       ================================================================= */}
 
-      <footer className="bg-[#003B73] text-white">
-        <div className="mx-auto max-w-[1500px] px-5 py-14 md:px-8 md:py-16">
-          <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-[1.4fr_0.6fr_0.6fr] lg:gap-20">
-            <div>
-              <Image
-                src="/nav-logo-b.png"
-                alt="DNGT"
-                width={220}
-                height={80}
-                className="h-auto w-[145px]"
-              />
-
-              <p className="mt-6 max-w-sm text-xs leading-6 text-white/40">
-                THE INTERNET GETS AN IPO.
-                <br />
-                WE TURNED IT INTO A MEME.
-                <br />
-                NOW WE WEAR IT.
-              </p>
-            </div>
-
-            <div>
-              <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-                EXPLORE
-              </div>
-
-              <div className="mt-5 flex flex-col gap-3">
-                <Link
-                  href="/"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  DNGT
-                </Link>
-
-                <Link
-                  href="/application"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  GET $DNGT
-                </Link>
-
-                <Link
-                  href="/dashboard"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  DASHBOARD
-                </Link>
-
-                <Link
-                  href="/tokenomics"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  TOKENOMICS
-                </Link>
-
-                <Link
-                  href="/dashboard/airdrop"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  AIRDROP
-                </Link>
-
-                <Link
-                  href="/merch"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-[#F5E900]"
-                >
-                  MERCH
-                </Link>
-              </div>
-            </div>
-
-            <div>
-              <div className="text-[8px] font-black tracking-[0.2em] text-[#F5E900]">
-                SOCIAL
-              </div>
-
-              <div className="mt-5 flex flex-col gap-3">
-                <a
-                  href="https://x.com/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  X / TWITTER
-                </a>
-
-                <a
-                  href="https://t.me/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  TELEGRAM
-                </a>
-
-                <a
-                  href="https://discord.com/"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="w-fit text-[9px] font-black tracking-[0.14em] text-white/55 transition hover:text-white"
-                >
-                  DISCORD
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-14 flex flex-col justify-between gap-4 border-t border-white/10 pt-6 md:flex-row">
-            <div className="text-[7px] font-black tracking-[0.16em] text-white/30">
-              © 2026 DNGT. ALL RIGHTS RESERVED.
-            </div>
-
-            <div className="text-[7px] font-black tracking-[0.16em] text-white/30">
-              INDEPENDENT PROJECT · NOT AFFILIATED WITH DANGOTE
-            </div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
 
     </main>
   );
