@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   createPublicClient,
@@ -10,9 +10,11 @@ import {
   type Hex,
 } from "viem";
 import { base } from "viem/chains";
+import { processDngtSettlementQueue } from "@/lib/server/dngt-settlement-worker";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const TRANSFER_EVENT = {
   type: "event",
@@ -93,7 +95,10 @@ function verifyAlchemySignature(
     return false;
   }
 
-  return timingSafeEqual(expectedBuffer, receivedBuffer);
+  return timingSafeEqual(
+    expectedBuffer,
+    receivedBuffer,
+  );
 }
 
 function getPublicClient() {
@@ -194,11 +199,6 @@ async function verifyAndFinalizePayment(
     6,
   );
 
-  const transaction =
-    await publicClient.getTransaction({
-      hash: transactionHash,
-    });
-
   const receipt =
     await publicClient.getTransactionReceipt({
       hash: transactionHash,
@@ -209,7 +209,8 @@ async function verifyAndFinalizePayment(
       "USDC transaction failed on-chain",
     );
   }
-let verifiedAmount = BigInt(0);
+
+  let verifiedAmount = BigInt(0);
   let matchingTransfer = false;
 
   for (const log of receipt.logs) {
@@ -370,11 +371,8 @@ export async function POST(request: Request) {
     const relevantActivities =
       activities.filter((activity) => {
         if (activity.removed) return false;
-
         if (!activity.hash) return false;
-
         if (!activity.fromAddress) return false;
-
         if (!activity.toAddress) return false;
 
         if (
@@ -420,6 +418,7 @@ export async function POST(request: Request) {
     const admin = createAdminClient();
 
     let processed = 0;
+    let finalizedPayments = 0;
 
     for (const activity of relevantActivities) {
       const transactionHash =
@@ -438,10 +437,6 @@ export async function POST(request: Request) {
 
       const webhookAmount = BigInt(rawValue);
 
-      /*
-       * Find pending payment sessions belonging to
-       * the wallet that actually sent the USDC.
-       */
       const { data: candidates, error } =
         await admin
           .from("purchase_payments")
@@ -500,26 +495,53 @@ export async function POST(request: Request) {
           },
         );
 
-        /*
-         * Return 200 so Alchemy does not endlessly retry
-         * an event that cannot safely be attributed.
-         *
-         * The normal settlement sweep remains the fallback.
-         */
         continue;
       }
 
-      await verifyAndFinalizePayment(
-        matchingCandidates[0].id,
-        transactionHash,
-      );
+      const result =
+        await verifyAndFinalizePayment(
+          matchingCandidates[0].id,
+          transactionHash,
+        );
 
       processed += 1;
+
+      if (result.success) {
+        finalizedPayments += 1;
+      }
+    }
+
+    /*
+     * Start settlement immediately after payment
+     * confirmation, without making the Alchemy request
+     * wait for the entire settlement queue.
+     *
+     * Vercel keeps this work alive through Next.js `after()`.
+     * The hourly Cron remains the recovery mechanism.
+     */
+    if (finalizedPayments > 0) {
+      after(async () => {
+        try {
+          const result =
+            await processDngtSettlementQueue(10);
+
+          console.log(
+            "[Alchemy webhook] Immediate DNGT settlement processing:",
+            result,
+          );
+        } catch (error) {
+          console.error(
+            "[Alchemy webhook] Immediate settlement processing failed:",
+            error,
+          );
+        }
+      });
     }
 
     return NextResponse.json({
       success: true,
       processed,
+      finalizedPayments,
       eventId: payload.id ?? null,
     });
   } catch (error) {
@@ -528,11 +550,6 @@ export async function POST(request: Request) {
       error,
     );
 
-    /*
-     * Return 500 so Alchemy retries the event.
-     * Alchemy documents automatic retries for failed
-     * webhook deliveries.
-     */
     return NextResponse.json(
       {
         error:
