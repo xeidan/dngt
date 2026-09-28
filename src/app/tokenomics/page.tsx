@@ -1,33 +1,39 @@
-"use client";
-
 import SiteHeader from "@/components/site/site-header";
 import Link from "next/link";
 import Image from "next/image";
 
-import {
-  useState,
-} from "react";
+import { ArrowUpRight, Check, ChevronRight, ExternalLink, LayoutDashboard, Package, Radio, ShieldCheck, ShoppingBag, Sparkles, X } from "lucide-react";
+import { createPublicClient, formatUnits, http, parseAbi, type Address } from "viem";
+import { base } from "viem/chains";
 
-import {
-  ArrowUpRight,
-  Check,
-  ChevronRight,
-  ExternalLink,
-  LayoutDashboard,
-  Menu,
-  Package,
-  Radio,
-  ShieldCheck,
-  ShoppingBag,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+export const dynamic = "force-dynamic";
 
 /* =========================================================
    PROJECT CONSTANTS
 ========================================================= */
 
 const TOTAL_SUPPLY = 4_100_000_000;
+const PRIMARY_SALE = 2_050_000_000;
+const LIQUIDITY = 615_000_000;
+const TREASURY = 615_000_000;
+const COMMUNITY = 410_000_000;
+const TEAM = 410_000_000;
+
+const BASESCAN_BASE_URL = "https://basescan.org";
+
+const TOKEN_ADDRESS =
+  (process.env.NEXT_PUBLIC_DNGT_TOKEN_CONTRACT ||
+    "0x888109e603F87a6AC75a0115d54316b3eAe9125d") as Address;
+
+const SALE_ADDRESS =
+  (process.env.NEXT_PUBLIC_DNGT_SALE_ADDRESS ||
+    "0xf858f2404323a88bCe392CF0dF06208F47AD4eD4") as Address;
+
+const TEAM_ADDRESS = process.env.NEXT_PUBLIC_DNGT_TEAM_WALLET as
+  | Address
+  | undefined;
 
 const allocation = [
   {
@@ -65,79 +71,227 @@ const allocation = [
   },
 ];
 
-const PRIMARY_SALE = 2_050_000_000;
-const LIQUIDITY = 615_000_000;
-const TREASURY = 615_000_000;
-const COMMUNITY = 410_000_000;
-const TEAM = 410_000_000;
+const TOKEN_ABI = parseAbi([
+  "function totalSupply() view returns (uint256)",
+  "function balanceOf(address account) view returns (uint256)",
+]);
 
-const PRIMARY_PRICE = 5.25;
+const SALE_ABI = parseAbi([
+  "function pricePerDNGT() view returns (uint256)",
+  "function totalReleased() view returns (uint256)",
+  "function totalUSDCReceived() view returns (uint256)",
+  "function remainingSaleTokens() view returns (uint256)",
+  "function liquidityManager() view returns (address)",
+  "function treasurySafe() view returns (address)",
+]);
 
-const BASESCAN_BASE_URL = "https://basescan.org";
+const UNLOCK_TIMESTAMP = Date.parse("2026-10-13T00:00:00Z");
 
-/*
- * These will eventually come from environment variables
- * or the transparency backend.
- *
- * Do not put private keys here.
- */
-const CONTRACTS = {
-  token: process.env.NEXT_PUBLIC_DNGT_TOKEN_CONTRACT || "",
-  treasury: process.env.NEXT_PUBLIC_DNGT_TREASURY_WALLET || "",
-  liquidity: process.env.NEXT_PUBLIC_DNGT_LIQUIDITY_WALLET || "",
-  team: process.env.NEXT_PUBLIC_DNGT_TEAM_WALLET || "",
-};
-
-/* =========================================================
-   LIVE DATA
-========================================================= */
-
-const liveData = {
-  currentPrice: "₦—",
-  priceChange24h: "—",
-  volume24h: "₦—",
-  marketCap: "₦—",
-  holders: "—",
-
-  primaryTokensSold: "—",
-  primaryTokensRemaining: "—",
-  buyers: "—",
-  fundsRaised: "₦—",
-
-  circulatingSupply: "—",
-  lockedSupply: "—",
-
-  treasuryDngt: "—",
-  treasuryValue: "₦—",
-
-  liquidityDngt: "—",
-  liquidityValue: "₦—",
-
-  lastUpdated: "—",
-};
-
-/* =========================================================
-   HELPERS
-========================================================= */
+function getRpcUrl() {
+  return process.env.BASE_MAINNET_RPC_URL || "https://mainnet.base.org";
+}
 
 function baseScanAddress(address: string) {
   if (!address) return "#";
-
   return `${BASESCAN_BASE_URL}/address/${address}`;
 }
 
 function baseScanToken(address: string) {
   if (!address) return "#";
-
   return `${BASESCAN_BASE_URL}/token/${address}`;
 }
 
 function shortenAddress(address: string) {
   if (!address) return "Not available";
-
   if (address.length <= 14) return address;
-
   return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function formatTokenNumber(value: bigint) {
+  const amount = Number(formatUnits(value, 18));
+  return amount.toLocaleString(undefined, {
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatTokenCompact(value: bigint) {
+  const amount = Number(formatUnits(value, 18));
+
+  if (amount >= 1_000_000_000) {
+    return `${(amount / 1_000_000_000).toFixed(2).replace(/\.00$/, "")}B`;
+  }
+
+  if (amount >= 1_000_000) {
+    return `${(amount / 1_000_000).toFixed(2).replace(/\.00$/, "")}M`;
+  }
+
+  if (amount >= 1_000) {
+    return `${(amount / 1_000).toFixed(2).replace(/\.00$/, "")}K`;
+  }
+
+  return amount.toLocaleString(undefined, {
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatUsdc(value: bigint) {
+  return Number(formatUnits(value, 6)).toLocaleString(undefined, {
+    maximumFractionDigits: 6,
+  });
+}
+
+function formatUsdcUsd(value: bigint) {
+  return `$${formatUsdc(value)}`;
+}
+
+function formatPrice(value: bigint) {
+  return `$${Number(formatUnits(value, 6)).toFixed(5)} USDC`;
+}
+
+function formatTimestamp() {
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date());
+}
+
+async function getLiveData() {
+  const publicClient = createPublicClient({
+    chain: base,
+    transport: http(getRpcUrl()),
+  });
+
+  const admin = createAdminClient();
+
+  const [
+    totalSupply,
+    pricePerDngt,
+    totalReleased,
+    totalUsdcReceived,
+    remainingSaleTokens,
+    liquidityManager,
+    treasurySafe,
+  ] = await Promise.all([
+    publicClient.readContract({
+      address: TOKEN_ADDRESS,
+      abi: TOKEN_ABI,
+      functionName: "totalSupply",
+    }),
+    publicClient.readContract({
+      address: SALE_ADDRESS,
+      abi: SALE_ABI,
+      functionName: "pricePerDNGT",
+    }),
+    publicClient.readContract({
+      address: SALE_ADDRESS,
+      abi: SALE_ABI,
+      functionName: "totalReleased",
+    }),
+    publicClient.readContract({
+      address: SALE_ADDRESS,
+      abi: SALE_ABI,
+      functionName: "totalUSDCReceived",
+    }),
+    publicClient.readContract({
+      address: SALE_ADDRESS,
+      abi: SALE_ABI,
+      functionName: "remainingSaleTokens",
+    }),
+    publicClient.readContract({
+      address: SALE_ADDRESS,
+      abi: SALE_ABI,
+      functionName: "liquidityManager",
+    }),
+    publicClient.readContract({
+      address: SALE_ADDRESS,
+      abi: SALE_ABI,
+      functionName: "treasurySafe",
+    }),
+  ]);
+
+  const [liquidityDngt, treasuryDngt, communityDngt, teamDngt] =
+    await Promise.all([
+      publicClient.readContract({
+        address: TOKEN_ADDRESS,
+        abi: TOKEN_ABI,
+        functionName: "balanceOf",
+        args: [liquidityManager],
+      }),
+      publicClient.readContract({
+        address: TOKEN_ADDRESS,
+        abi: TOKEN_ABI,
+        functionName: "balanceOf",
+        args: [treasurySafe],
+      }),
+      publicClient.readContract({
+        address: TOKEN_ADDRESS,
+        abi: TOKEN_ABI,
+        functionName: "balanceOf",
+        args: [TOKEN_ADDRESS],
+      }),
+      TEAM_ADDRESS
+        ? publicClient.readContract({
+            address: TOKEN_ADDRESS,
+            abi: TOKEN_ABI,
+            functionName: "balanceOf",
+            args: [TEAM_ADDRESS],
+          })
+        : Promise.resolve(BigInt(0)),
+    ]);
+
+  const { data: confirmedBuyerRows } = await admin
+    .from("purchases")
+    .select("wallet_address")
+    .eq("payment_status", "CONFIRMED");
+
+  const buyerCount = new Set(
+    (confirmedBuyerRows ?? [])
+      .map((row) => row.wallet_address?.toLowerCase())
+      .filter(Boolean),
+  ).size;
+
+  const totalRaised = totalUsdcReceived;
+  const liquidityProceeds = totalRaised / BigInt(2);
+  const treasuryProceeds = totalRaised - liquidityProceeds;
+
+  const now = Date.now();
+  const transferable =
+    now >= UNLOCK_TIMESTAMP ? totalSupply : BigInt(0);
+  const locked =
+    now >= UNLOCK_TIMESTAMP ? BigInt(0) : totalSupply;
+
+  return {
+    currentPrice: formatPrice(pricePerDngt),
+    priceChange24h: "—",
+    volume24h: "—",
+    marketCap: "—",
+    holders: "—",
+
+    primaryTokensSold: formatTokenCompact(totalReleased),
+    primaryTokensRemaining: formatTokenCompact(remainingSaleTokens),
+    buyers: buyerCount.toLocaleString(),
+    fundsRaised: formatUsdcUsd(totalRaised),
+
+    circulatingSupply: formatTokenCompact(transferable),
+    lockedSupply: formatTokenCompact(locked),
+
+    treasuryDngt: formatTokenCompact(treasuryDngt),
+    liquidityDngt: formatTokenCompact(liquidityDngt),
+
+    communityDngt: formatTokenCompact(communityDngt),
+    teamDngt: TEAM_ADDRESS ? formatTokenCompact(teamDngt) : "—",
+
+    liquidityProceeds: formatUsdcUsd(liquidityProceeds),
+    treasuryProceeds: formatUsdcUsd(treasuryProceeds),
+
+    totalSupply: formatTokenCompact(totalSupply),
+    primaryPrice: formatPrice(pricePerDngt),
+    primarySaleRemaining: formatTokenCompact(remainingSaleTokens),
+    lastUpdated: `${formatTimestamp()} UTC`,
+    treasurySafe,
+    liquidityManager,
+  };
 }
 
 /* =========================================================
@@ -212,16 +366,11 @@ function OnChainCard({
           </div>
 
           <div className="mt-4 truncate font-mono text-xs text-white/70">
-            {address
-              ? shortenAddress(address)
-              : "Contract address will appear here"}
+            {address ? shortenAddress(address) : "Not available"}
           </div>
         </div>
 
-        <ExternalLink
-          size={15}
-          className="shrink-0 text-white/30"
-        />
+        <ExternalLink size={15} className="shrink-0 text-white/30" />
       </div>
 
       <a
@@ -234,9 +383,7 @@ function OnChainCard({
             : "pointer-events-none text-white/25"
         }`}
       >
-        {type === "token"
-          ? "VIEW SMART CONTRACT"
-          : `VIEW ${label}`}
+        {type === "token" ? "VIEW SMART CONTRACT" : `VIEW ${label}`}
         <ArrowUpRight size={13} />
       </a>
     </div>
@@ -247,8 +394,8 @@ function OnChainCard({
    PAGE
 ========================================================= */
 
-export default function TransparencyPage() {
-  const [mobileMenu, setMobileMenu] = useState(false);
+export default async function TransparencyPage() {
+  const liveData = await getLiveData();
 
   return (
     <main className="min-h-screen bg-[#F7F7F3] text-[#003B73]">
@@ -314,7 +461,7 @@ export default function TransparencyPage() {
 
             <div>
               <div className="text-4xl font-black tracking-[-0.06em]">
-                4.1B
+                {liveData.totalSupply}
               </div>
 
               <div className="mt-2 text-[8px] font-black tracking-[0.18em] text-white/40">
@@ -324,7 +471,7 @@ export default function TransparencyPage() {
 
             <div>
               <div className="text-4xl font-black tracking-[-0.06em]">
-                ₦5.25
+                {liveData.primaryPrice}
               </div>
 
               <div className="mt-2 text-[8px] font-black tracking-[0.18em] text-white/40">
@@ -334,7 +481,7 @@ export default function TransparencyPage() {
 
             <div>
               <div className="text-4xl font-black tracking-[-0.06em]">
-                2.05B
+                {liveData.primarySaleRemaining}
               </div>
 
               <div className="mt-2 text-[8px] font-black tracking-[0.18em] text-white/40">
@@ -420,25 +567,25 @@ export default function TransparencyPage() {
               <DataCard
                 label="24H CHANGE"
                 value={liveData.priceChange24h}
-                sub="PRICE MOVEMENT"
+                sub="TRADING OPENS OCT 13"
               />
 
               <DataCard
                 label="24H VOLUME"
                 value={liveData.volume24h}
-                sub="TRADING VOLUME"
+                sub="NO LIVE MARKET YET"
               />
 
               <DataCard
                 label="MARKET CAP"
                 value={liveData.marketCap}
-                sub="LIVE CALCULATION"
+                sub="NO LIVE MARKET YET"
               />
 
               <DataCard
                 label="HOLDERS"
                 value={liveData.holders}
-                sub="ON-CHAIN HOLDERS"
+                sub="ON-CHAIN INDEXER DATA"
               />
 
             </div>
@@ -475,9 +622,31 @@ export default function TransparencyPage() {
               <DataCard
                 label="FUNDS RAISED"
                 value={liveData.fundsRaised}
-                sub="PRIMARY SALE"
+                sub="CONFIRMED USDC"
               />
 
+            </div>
+          </div>
+
+          {/* SALE PROCEEDS */}
+
+          <div className="mt-12">
+            <div className="mb-4 text-[9px] font-black tracking-[0.2em]">
+              SALE PROCEEDS
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <DataCard
+                label="LIQUIDITY"
+                value={liveData.liquidityProceeds}
+                sub="50% OF CONFIRMED USDC · CONTRACT ENFORCED"
+              />
+
+              <DataCard
+                label="TREASURY"
+                value={liveData.treasuryProceeds}
+                sub="50% OF CONFIRMED USDC · CONTRACT ENFORCED"
+              />
             </div>
           </div>
 
@@ -493,14 +662,14 @@ export default function TransparencyPage() {
 
               <DataCard
                 label="TOTAL SUPPLY"
-                value="4.1B"
+                value={liveData.totalSupply}
                 sub="FIXED MAX SUPPLY"
               />
 
               <DataCard
-                label="CIRCULATING"
+                label="TRANSFERABLE"
                 value={liveData.circulatingSupply}
-                sub="LIVE ON-CHAIN"
+                sub="ORDINARY TRANSFERS"
               />
 
               <DataCard
@@ -557,23 +726,23 @@ export default function TransparencyPage() {
 
             <OnChainCard
               label="TOKEN CONTRACT"
-              address={CONTRACTS.token}
+              address={TOKEN_ADDRESS}
               type="token"
             />
 
             <OnChainCard
               label="TREASURY WALLET"
-              address={CONTRACTS.treasury}
+              address={liveData.treasurySafe}
             />
 
             <OnChainCard
-              label="LIQUIDITY WALLET"
-              address={CONTRACTS.liquidity}
+              label="LIQUIDITY MANAGER"
+              address={liveData.liquidityManager}
             />
 
             <OnChainCard
               label="TEAM WALLET"
-              address={CONTRACTS.team}
+              address={TEAM_ADDRESS ?? ""}
             />
 
           </div>
@@ -598,13 +767,16 @@ export default function TransparencyPage() {
             </div>
 
             <h2 className="mt-5 text-5xl font-black leading-[0.88] tracking-[-0.06em] sm:text-6xl md:text-7xl">
-              4.1B.
+              {liveData.totalSupply}.
               <br />
               THAT'S IT.
             </h2>
 
             <p className="mt-7 max-w-2xl text-base leading-relaxed text-[#003B73]/55">
-              The $DNGT supply is fixed at 4.1 billion tokens.
+              The $DNGT supply is fixed at 4.1 billion tokens. The 15% liquidity
+              allocation is separate from the sale-proceeds split: the live sale
+              contract routes 50% of confirmed USDC to the Liquidity Manager and
+              50% to the Treasury Safe.
             </p>
 
           </div>
@@ -627,7 +799,7 @@ export default function TransparencyPage() {
                 </div>
 
                 <div className="mt-8 text-7xl font-black tracking-[-0.08em] md:text-8xl">
-                  4.1B
+                  {liveData.totalSupply}
                 </div>
 
                 <div className="mt-2 text-[9px] font-black tracking-[0.16em] text-white/40">
@@ -690,6 +862,34 @@ export default function TransparencyPage() {
 
             </div>
 
+          </div>
+
+          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <DataCard
+              label="SALE BALANCE"
+              value={liveData.primarySaleRemaining}
+              sub="CURRENT DNGT IN SALE CONTRACT"
+            />
+            <DataCard
+              label="LIQUIDITY BALANCE"
+              value={liveData.liquidityDngt}
+              sub="CURRENT DNGT IN LIQUIDITY MANAGER"
+            />
+            <DataCard
+              label="TREASURY BALANCE"
+              value={liveData.treasuryDngt}
+              sub="CURRENT DNGT IN TREASURY SAFE"
+            />
+            <DataCard
+              label="COMMUNITY BALANCE"
+              value={liveData.communityDngt}
+              sub="CURRENT DNGT HELD BY TOKEN CONTRACT"
+            />
+            <DataCard
+              label="TEAM BALANCE"
+              value={liveData.teamDngt}
+              sub="CURRENT DNGT IN TEAM WALLET"
+            />
           </div>
         </div>
       </section>

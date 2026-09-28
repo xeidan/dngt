@@ -512,7 +512,7 @@ export default function SignupPage() {
             className="flex shrink-0 items-center"
           >
             <Image
-              src="/logo-h.png"
+              src="/logo-1.png"
               alt="DNGT"
               width={150}
               height={150}
