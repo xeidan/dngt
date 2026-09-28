@@ -25,6 +25,7 @@ import {
 
 import {
   useAccount,
+  useChainId,
   useSwitchChain,
   useWaitForTransactionReceipt,
   useWriteContract,
@@ -236,16 +237,27 @@ export default function ApplicationPage() {
     () => false,
   );
 
-  const { address, isConnected, chainId } =
+  const { address, isConnected } =
     useAccount();
+
+  const chainId = useChainId();
 
   const { openConnectModal } =
     useConnectModal();
 
   const {
-    switchChain,
+    switchChainAsync,
     isPending: switchingChain,
   } = useSwitchChain();
+
+  const [networkSwitchConfirmed, setNetworkSwitchConfirmed] =
+    useState(false);
+
+  const [networkSwitchError, setNetworkSwitchError] =
+    useState("");
+
+  const previousChainIdRef =
+    useRef<number | undefined>(undefined);
 
   const {
     writeContractAsync,
@@ -387,7 +399,8 @@ const canContinue =
   const wrongNetwork =
     mounted &&
     isConnected &&
-    chainId !== dngtChain.id;
+    chainId !== dngtChain.id &&
+    !networkSwitchConfirmed;
 
   const paymentConfirmed =
     paymentSession?.status === "CONFIRMED";
@@ -395,6 +408,59 @@ const canContinue =
   const paymentAlreadySubmitted =
     paymentSession?.status === "SUBMITTED" ||
     paymentSession?.status === "VERIFYING";
+
+  useEffect(() => {
+    if (!isConnected) {
+      setNetworkSwitchConfirmed(false);
+      setNetworkSwitchError("");
+      previousChainIdRef.current = undefined;
+      return;
+    }
+
+    if (chainId === dngtChain.id) {
+      setNetworkSwitchConfirmed(true);
+      setNetworkSwitchError("");
+    } else if (
+      previousChainIdRef.current === dngtChain.id
+    ) {
+      setNetworkSwitchConfirmed(false);
+    }
+
+    previousChainIdRef.current = chainId;
+  }, [isConnected, chainId]);
+
+  async function handleSwitchToBase() {
+    setNetworkSwitchError("");
+
+    try {
+      const switchedChainId = await switchChainAsync({
+        chainId: dngtChain.id,
+      });
+
+      if (switchedChainId === dngtChain.id) {
+        setNetworkSwitchConfirmed(true);
+        setPaymentError("");
+        setNotice("Base Mainnet selected. You can continue to payment.");
+      } else {
+        setNetworkSwitchConfirmed(false);
+        setNetworkSwitchError("Please switch your wallet to Base Mainnet.");
+      }
+    } catch (error) {
+      const err = error as {
+        shortMessage?: string;
+        message?: string;
+        code?: number | string;
+      };
+
+      const message =
+        err.shortMessage ||
+        err.message ||
+        "Unable to switch your wallet to Base Mainnet.";
+
+      setNetworkSwitchConfirmed(false);
+      setNetworkSwitchError(message);
+    }
+  }
 
   useEffect(() => {
     if (
@@ -1016,7 +1082,7 @@ console.log(
           setNotice(
             `Payment confirmed. ${formatTokens(
               tokenAmount,
-            )} $DNGT has been credited and locked.`,
+            )} $DNGT settlement is in progress. Your tokens will appear in your wallet shortly.`,
           );
 
           setPaymentComplete(true);
@@ -1525,18 +1591,19 @@ console.log(
                       disabled={
                         switchingChain
                       }
-                      onClick={() =>
-                        switchChain({
-                          chainId:
-                            dngtChain.id,
-                        })
-                      }
+                      onClick={handleSwitchToBase}
                       className="mt-3 w-full bg-[#003B73] px-5 py-3 text-[9px] font-black uppercase tracking-[0.1em] text-white transition-opacity hover:opacity-90 disabled:opacity-40"
                     >
                       {switchingChain
                         ? "SWITCHING..."
                         : "SWITCH NETWORK"}
                     </button>
+
+                    {networkSwitchError && (
+                      <p className="mt-3 text-[9px] font-bold leading-4 text-red-600">
+                        {networkSwitchError}
+                      </p>
+                    )}
                   </div>
                 ) : (
                   <div className="flex items-center justify-between border border-[#003B73]/10 bg-white px-5 py-4">
@@ -1706,7 +1773,7 @@ console.log(
           {/* FOOTER NOTE */}
           <div className="mt-6 border-t border-[#003B73]/10 pt-4 text-center">
             <p className="text-[8px] font-black uppercase tracking-[0.14em] text-[#003B73]/30">
-              WALLET CONNECTION IS OPEN TO EVERYONE
+              WALLET CONNECTION IS AVAILABLE AFTER ACCOUNT VERIFICATION
             </p>
           </div>
         </div>
