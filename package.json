@@ -13,7 +13,7 @@
     "@base-ui/react": "^1.8.0",
     "@hookform/resolvers": "^5.9.1",
     "@openzeppelin/merkle-tree": "^1.0.8",
-    "@rainbow-me/rainbowkit": "^2.2.10",
+    "@rainbow-me/rainbowkit": "2.2.11",
     "@sentry/nextjs": "^10.74.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.116.0",
@@ -28,7 +28,6 @@
     "helmet": "^8.3.0",
     "lucide-react": "^1.46.0",
     "next": "16.3.5",
-    "qr": "0.5.5",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-hook-form": "^7.88.0",
@@ -57,8 +56,6 @@
   },
   "packageManager": "pnpm@12.4.2",
   "pnpm": {
-    "overrides": {
-      "qr": "0.5.5"
-    }
+    "overrides": {}
   }
 }

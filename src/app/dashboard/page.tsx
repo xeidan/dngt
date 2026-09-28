@@ -99,7 +99,8 @@ function formatNaira(value: number | string) {
 
 function formatNumber(value: number | string) {
   return toNumber(value).toLocaleString("en-NG", {
-    maximumFractionDigits: 6,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   });
 }
 
@@ -388,24 +389,24 @@ export default function DashboardPage() {
               </div>
 
               <div className="relative">
-                <div className="flex items-start justify-between gap-5">
+                <div className="flex min-w-0 items-start justify-between gap-3">
                   <div>
                     <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
                       YOUR $DNGT
                     </div>
 
-                    <div className="mt-3 flex items-end gap-3">
-                      <h2 className="text-[clamp(3.2rem,7vw,5.5rem)] font-black leading-none tracking-[-0.08em]">
+                    <div className="mt-3 flex min-w-0 items-end gap-2">
+                      <h2 className="text-[clamp(2.6rem,12vw,5.5rem)] font-black leading-none tracking-[-0.08em]">
                         {loading ? "..." : formatNumber(totalTokens)}
                       </h2>
 
-                      <span className="mb-1 text-[9px] font-black tracking-[0.16em] text-[#F5E900]">
+                      <span className="mb-1 shrink-0 text-[8px] font-black tracking-[0.12em] text-[#F5E900]">
                         $DNGT
                       </span>
                     </div>
                   </div>
 
-                  <div className="inline-flex shrink-0 items-center gap-2 border border-[#F5E900]/30 bg-[#F5E900]/10 px-3 py-2 text-[7px] font-black tracking-[0.14em] text-[#F5E900]">
+                  <div className="inline-flex shrink-0 items-center gap-1.5 border border-[#F5E900]/30 bg-[#F5E900]/10 px-2 py-1.5 text-[6px] font-black tracking-[0.1em] sm:gap-2 sm:px-3 sm:py-2 sm:text-[7px] sm:tracking-[0.14em] text-[#F5E900]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
                     {loading ? "LOADING" : tokenStatus}
                   </div>
@@ -435,20 +436,20 @@ export default function DashboardPage() {
             </div>
 
             {/* STATUS */}
-            <div className="border-t border-white/10 bg-white/[0.025] p-6 md:p-8 lg:border-l lg:border-t-0">
+            <div className="min-w-0 border-t border-white/10 bg-white/[0.025] p-5 md:p-8 lg:border-l lg:border-t-0">
               <div className="flex h-full flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center justify-between gap-3">
                     <div className="text-[8px] font-black tracking-[0.2em] text-white/40">
                       TOKEN STATUS
                     </div>
 
-                    <div className="flex h-9 w-9 items-center justify-center bg-[#F5E900] text-[#003B73]">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center bg-[#F5E900] text-[#003B73]">
                       <LockKeyhole size={16} />
                     </div>
                   </div>
 
-                  <h3 className="mt-5 text-[clamp(2.2rem,4vw,3.5rem)] font-black leading-[0.85] tracking-[-0.06em]">
+                  <h3 className="mt-5 text-[clamp(2rem,8vw,3.5rem)] font-black leading-[0.85] tracking-[-0.06em]">
                     {loading ? "..." : tokenStatus}
                     <span className="text-[#F5E900]">.</span>
                   </h3>
@@ -460,12 +461,12 @@ export default function DashboardPage() {
                   </p>
                 </div>
 
-                <div className="mt-7 flex items-center justify-between border-t border-white/10 pt-5">
+                <div className="mt-7 flex items-center justify-between gap-3 border-t border-white/10 pt-5">
                   <span className="text-[7px] font-black tracking-[0.16em] text-white/35">
                     TRADING OPENS
                   </span>
 
-                  <span className="text-sm font-black text-[#F5E900]">
+                  <span className="shrink-0 text-right text-[clamp(0.85rem,4vw,1rem)] font-black text-[#F5E900]">
                     {TRADING_DATE}
                   </span>
                 </div>
