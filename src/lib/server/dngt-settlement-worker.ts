@@ -342,6 +342,17 @@ export async function processDngtSettlementQueue(
   }
 
   /*
+   * Recover database credits for settlements whose blockchain
+   * transaction is already confirmed.
+   *
+   * This is deliberately idempotent and runs before new
+   * settlement work so a temporary database failure cannot
+   * permanently strand a confirmed purchase.
+   */
+  const creditReconciliation =
+    await reconcileConfirmedCredits(20);
+
+  /*
    * Load new settlement work.
    */
   const { data, error } = await supabase
@@ -500,6 +511,7 @@ export async function processDngtSettlementQueue(
     recovered,
     reconciled,
     reconciledConfirmed,
+    creditReconciliation,
     processed,
     confirmed,
     failed,
@@ -567,6 +579,81 @@ async function markSettlementBroadcast(
       `Failed to save broadcast transaction for ${purchaseId}: ${error.message}`,
     );
   }
+}
+
+/**
+ * Recover database credits for settlements that are already
+ * CONFIRMED on-chain but whose database credit may have failed.
+ *
+ * The credit RPC is idempotent, so running this repeatedly is safe.
+ */
+async function reconcileConfirmedCredits(limit = 20) {
+  const { data, error } = await supabase
+    .from("purchases")
+    .select(
+      "id,dngt_settlement_tx_hash,dngt_settlement_status,payment_status,token_status",
+    )
+    .eq("dngt_settlement_status", "CONFIRMED")
+    .eq("payment_status", "CONFIRMED")
+    .eq("token_status", "LOCKED")
+    .not("dngt_settlement_tx_hash", "is", null)
+    .order("dngt_settled_at", {
+      ascending: true,
+    })
+    .limit(limit);
+
+  if (error) {
+    throw new Error(
+      `Failed to load confirmed settlements for credit reconciliation: ${error.message}`,
+    );
+  }
+
+  let credited = 0;
+  let failed = 0;
+
+  for (const purchase of data ?? []) {
+    if (!purchase.dngt_settlement_tx_hash) {
+      continue;
+    }
+
+    try {
+      const { data: creditData, error: creditError } =
+        await supabase.rpc("credit_confirmed_dngt_settlement", {
+          p_purchase_id: purchase.id,
+          p_tx_hash: purchase.dngt_settlement_tx_hash,
+        });
+
+      if (creditError) {
+        failed += 1;
+
+        console.error(
+          `[DNGT settlement] Confirmed credit reconciliation failed for ${purchase.id}: ${creditError.message}`,
+        );
+
+        continue;
+      }
+
+      credited += 1;
+
+      console.log(
+        `[DNGT settlement] Confirmed credit reconciled for ${purchase.id}:`,
+        creditData,
+      );
+    } catch (error) {
+      failed += 1;
+
+      console.error(
+        `[DNGT settlement] Confirmed credit reconciliation error for ${purchase.id}:`,
+        error,
+      );
+    }
+  }
+
+  return {
+    scanned: data?.length ?? 0,
+    credited,
+    failed,
+  };
 }
 
 /**
