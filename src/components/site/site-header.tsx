@@ -14,8 +14,9 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+
+import { DngtWalletIconButton } from "@/components/wallet/dngt-wallet-icon-button";
 import { useDisconnect } from "wagmi";
-import { useConnectModal } from "@rainbow-me/rainbowkit";
 
 import { useDngtAccess } from "@/hooks/use-dngt-access";
 import { createClient } from "@/lib/supabase/client";
@@ -96,7 +97,6 @@ const socials = [
 ];
 
 export default function SiteHeader({ active }: SiteHeaderProps) {
-  const { openConnectModal } = useConnectModal();
   const {
     address,
     shortAddress,
@@ -105,13 +105,14 @@ export default function SiteHeader({ active }: SiteHeaderProps) {
     loading,
   } = useDngtAccess();
 
-  const { disconnect } = useDisconnect();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   const supabase = createClient();
+
+  const { disconnect } = useDisconnect();
 
   const [mounted, setMounted] = useState(false);
 
@@ -167,24 +168,10 @@ useEffect(() => {
    * ------------------------------------------------------------
    * WALLET
    * ------------------------------------------------------------
+   *
+   * The navbar wallet icon delegates the actual connection UX to
+   * RainbowKit. DNGT only gates access through the icon component.
    */
-
-  const connectWallet = () => {
-    setAccountOpen(false);
-
-    openConnectModal?.();
-  };
-
- const handleWalletClick = () => {
-  setAccountOpen(false);
-
-  if (hasWallet) {
-    disconnect();
-    return;
-  }
-
-  connectWallet();
-};
 
   /*
    * ------------------------------------------------------------
@@ -540,34 +527,7 @@ useEffect(() => {
 
           {/* WALLET */}
 
-         <button
-            type="button"
-            onClick={handleWalletClick}
-            aria-label={
-                walletReady
-                ? "Disconnect wallet"
-                : "Connect wallet"
-            }
-            title={
-                walletReady
-                ? `Disconnect ${shortAddress ?? "wallet"}`
-                : "Connect wallet"
-            }
-            className={`relative flex h-10 w-10 items-center justify-center border transition ${
-                walletReady
-                ? "border-[#003B73] bg-[#003B73] text-white hover:bg-[#0057A8]"
-                : "border-[#003B73]/15 bg-white text-[#003B73] hover:bg-[#F5E900]"
-            }`}
-            >
-            <Wallet size={18} />
-
-            {walletReady && (
-                <span
-                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#F5E900]"
-                aria-hidden="true"
-                />
-            )}
-            </button>
+          <DngtWalletIconButton />
 
           {/* MERCH */}
 
@@ -599,34 +559,7 @@ useEffect(() => {
 
           {/* WALLET */}
 
-          <button
-            type="button"
-            onClick={handleWalletClick}
-            aria-label={
-              walletReady
-                ? "Disconnect wallet"
-                : "Connect wallet"
-            }
-            title={
-              walletReady
-                ? `Disconnect ${shortAddress ?? "wallet"}`
-                : "Connect wallet"
-            }
-            className={`relative flex h-10 w-10 items-center justify-center border transition ${
-              walletReady
-                ? "border-[#003B73] bg-[#003B73] text-white hover:bg-[#0057A8]"
-                : "border-[#003B73]/15 bg-white text-[#003B73] hover:bg-[#F5E900]"
-            }`}
-          >
-            <Wallet size={18} />
-
-            {walletReady && (
-              <span
-                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#F5E900]"
-                aria-hidden="true"
-              />
-            )}
-          </button>
+          <DngtWalletIconButton />
 
           {/* MERCH */}
 
@@ -815,41 +748,8 @@ useEffect(() => {
                   </div>
                 </div>
 
-                <Wallet
-                  size={18}
-                  className={
-                    walletReady
-                      ? "text-[#003B73]"
-                      : "text-[#003B73]/30"
-                  }
-                />
+                <DngtWalletIconButton />
               </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (hasWallet) {
-                    disconnect();
-                  } else {
-                    connectWallet();
-                  }
-
-                  setMenuOpen(false);
-                }}
-                className={`mt-4 flex w-full items-center justify-between px-5 py-4 text-sm font-black transition ${
-                  walletReady
-                    ? "border border-red-200 text-red-600 hover:bg-red-600 hover:text-white"
-                    : "bg-[#003B73] text-white hover:bg-[#0057A8]"
-                }`}
-              >
-                <span>
-                  {walletReady
-                    ? "DISCONNECT WALLET"
-                    : "CONNECT WALLET"}
-                </span>
-
-                <Wallet size={17} />
-              </button>
             </div>
 
             {/* SOCIALS */}
