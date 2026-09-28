@@ -1256,17 +1256,15 @@ console.log(
     try {
       const added = await ethereum.request({
         method: "wallet_watchAsset",
-        params: [
-          {
-            type: "ERC20",
-            options: {
-              address: DNGT_TOKEN_ADDRESS,
-              symbol: DNGT_TOKEN_SYMBOL,
-              decimals: DNGT_TOKEN_DECIMALS,
-              image: DNGT_TOKEN_IMAGE,
-            },
+        params: {
+          type: "ERC20",
+          options: {
+            address: DNGT_TOKEN_ADDRESS,
+            symbol: DNGT_TOKEN_SYMBOL,
+            decimals: DNGT_TOKEN_DECIMALS,
+            image: DNGT_TOKEN_IMAGE,
           },
-        ],
+        },
       });
 
       if (added === true) {
