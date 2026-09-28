@@ -130,6 +130,12 @@ const DNGT_PAYMENT_TOKEN = "USDC — USD Coin";
 const DNGT_USDC_ADDRESS =
   "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 
+const DNGT_TOKEN_ADDRESS =
+  "0x888109e603F87a6AC75a0115d54316b3eAe9125d" as `0x${string}`;
+const DNGT_TOKEN_SYMBOL = "DNGT";
+const DNGT_TOKEN_DECIMALS = 18;
+const DNGT_TOKEN_IMAGE = "https://dngt.io/dngt-icon.png";
+
 /*
  * The primary-sale minimum is ₦5.25.
  * The USDC minimum is the live USD equivalent.
@@ -272,6 +278,12 @@ export default function ApplicationPage() {
 
   const [verifyingPayment, setVerifyingPayment] =
     useState(false);
+
+  const [settlementLoading, setSettlementLoading] =
+    useState(false);
+
+  const [settlementTxHash, setSettlementTxHash] =
+    useState<`0x${string}` | null>(null);
 
   const verificationInFlight =
     useRef(false);
@@ -597,6 +609,9 @@ const canContinue =
     setShowReview(false);
     setPaymentSession(null);
     setPaymentTxHash(undefined);
+    setSettlementTxHash(null);
+    setPaymentComplete(false);
+    setSettlementLoading(false);
     verificationInFlight.current = false;
 
     const response = await fetch("/api/purchases/quote", {
@@ -799,6 +814,9 @@ const canContinue =
     setNotice("");
     setPaymentSession(null);
     setPaymentTxHash(undefined);
+    setSettlementTxHash(null);
+    setPaymentComplete(false);
+    setSettlementLoading(false);
     verificationInFlight.current = false;
 
     try {
@@ -840,8 +858,9 @@ const canContinue =
       ) {
         setPaymentSession(session);
         setNotice(
-          "This payment has already been confirmed.",
+          "This payment has already been confirmed. Checking DNGT settlement...",
         );
+        await waitForDngtSettlement(session.id);
         return;
       }
 
@@ -851,8 +870,9 @@ const canContinue =
       ) {
         setPaymentSession(session);
         setNotice(
-          "This payment has already been submitted. We are verifying it.",
+          "This payment has already been submitted. Checking verification and settlement...",
         );
+        await waitForDngtSettlement(session.id);
         return;
       }
 
@@ -997,6 +1017,88 @@ console.log(
     }
   }
 
+  async function waitForDngtSettlement(
+    paymentId: string,
+    isCancelled?: () => boolean,
+  ) {
+    const maxAttempts = 40;
+    const intervalMs = 3000;
+
+    setSettlementLoading(true);
+    setPaymentError("");
+
+    try {
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        if (isCancelled?.()) return false;
+
+        const { data, error } = await supabase
+          .from("purchases")
+          .select(
+            "dngt_settlement_status, dngt_settlement_tx_hash, dngt_settled_at, token_status",
+          )
+          .eq("payment_id", paymentId)
+          .maybeSingle();
+
+        if (error) {
+          console.error("Settlement status check failed:", error);
+        } else if (data) {
+          const status = String(
+            data.dngt_settlement_status ?? "",
+          ).toUpperCase();
+
+          if (status === "CONFIRMED") {
+            if (!isCancelled?.()) {
+              setSettlementTxHash(
+                data.dngt_settlement_tx_hash as `0x${string}` | null,
+              );
+              setPaymentComplete(true);
+              setNotice(
+                "Payment confirmed. DNGT has been settled directly to your wallet.",
+              );
+            }
+
+            return true;
+          }
+
+          if (status === "FAILED") {
+            if (!isCancelled?.()) {
+              setPaymentError(
+                "Payment was confirmed, but DNGT settlement needs another automatic retry. Your payment is not lost.",
+              );
+              setNotice("");
+            }
+
+            return false;
+          }
+
+          if (!isCancelled?.()) {
+            setNotice(
+              attempt === 0
+                ? "Payment confirmed. Settling your DNGT on Base..."
+                : "Payment confirmed. Your DNGT settlement is still processing...",
+            );
+          }
+        }
+
+        await new Promise((resolve) =>
+          window.setTimeout(resolve, intervalMs),
+        );
+      }
+
+      if (!isCancelled?.()) {
+        setNotice(
+          "Payment confirmed. Your DNGT settlement is continuing automatically in the background.",
+        );
+      }
+
+      return false;
+    } finally {
+      if (!isCancelled?.()) {
+        setSettlementLoading(false);
+      }
+    }
+  }
+
   useEffect(() => {
     if (
       !transactionFailed ||
@@ -1074,13 +1176,17 @@ console.log(
               0,
           );
 
+          setPaymentComplete(false);
           setNotice(
             `Payment confirmed. ${formatTokens(
               tokenAmount,
-            )} $DNGT settlement is in progress. Your tokens will appear in your wallet shortly.`,
+            )} $DNGT settlement is being processed on Base...`,
           );
 
-          setPaymentComplete(true);
+          await waitForDngtSettlement(
+            session.id,
+            () => cancelled,
+          );
         }
       } catch (error) {
         if (!cancelled) {
@@ -1109,12 +1215,88 @@ console.log(
     quote,
   ]);
 
+  async function addDngtToWallet() {
+    setPaymentError("");
+    setNotice("");
+
+    if (!mounted || !isConnected) {
+      setPaymentError("Connect your wallet first.");
+      return;
+    }
+
+    if (chainId !== dngtChain.id) {
+      try {
+        await switchChainAsync({ chainId: dngtChain.id });
+      } catch {
+        setPaymentError(
+          "Switch to Base Mainnet before adding DNGT to your wallet.",
+        );
+        return;
+      }
+    }
+
+    const ethereum = (
+      window as Window & {
+        ethereum?: {
+          request: (args: {
+            method: string;
+            params?: unknown;
+          }) => Promise<unknown>;
+        };
+      }
+    ).ethereum;
+
+    if (!ethereum) {
+      setPaymentError(
+        "Automatic token import is not supported by this wallet. Add DNGT manually using contract address 0x888109e603F87a6AC75a0115d54316b3eAe9125d.",
+      );
+      return;
+    }
+
+    try {
+      const added = await ethereum.request({
+        method: "wallet_watchAsset",
+        params: [
+          {
+            type: "ERC20",
+            options: {
+              address: DNGT_TOKEN_ADDRESS,
+              symbol: DNGT_TOKEN_SYMBOL,
+              decimals: DNGT_TOKEN_DECIMALS,
+              image: DNGT_TOKEN_IMAGE,
+            },
+          },
+        ],
+      });
+
+      if (added === true) {
+        setNotice(
+          "$DNGT has been added to your wallet. Your settled DNGT balance is already on-chain.",
+        );
+      } else {
+        setNotice(
+          "Token import was cancelled. Your DNGT is still safely in your wallet; you can add it manually with the contract address.",
+        );
+      }
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Unable to add DNGT automatically.";
+
+      setPaymentError(
+        `${message} If your wallet does not support automatic import, add DNGT manually using 0x888109e603F87a6AC75a0115d54316b3eAe9125d.`,
+      );
+    }
+  }
+
   function closeReview() {
     if (
       paymentLoading ||
       walletPaymentPending ||
       transactionConfirming ||
-      verifyingPayment
+      verifyingPayment ||
+      settlementLoading
     ) {
       return;
     }
@@ -1128,7 +1310,8 @@ console.log(
     paymentLoading ||
     walletPaymentPending ||
     transactionConfirming ||
-    verifyingPayment;
+    verifyingPayment ||
+    settlementLoading;
 
   const quickAmounts =
     inputMode === "NGN"
@@ -1643,36 +1826,71 @@ console.log(
                 </div>
               )}
 
+              {settlementTxHash && (
+                <div className="mt-4 border border-emerald-200 bg-emerald-50 px-4 py-3">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-[8px] font-black uppercase tracking-[0.14em] text-emerald-700">
+                        DNGT SETTLEMENT CONFIRMED
+                      </p>
+                      <p className="mt-1 font-mono text-[8px] text-emerald-800/70">
+                        {shortenAddress(settlementTxHash)}
+                      </p>
+                    </div>
+                    <a
+                      href={`https://basescan.org/tx/${settlementTxHash}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-8 items-center justify-center border border-emerald-300 px-3 text-[7px] font-black tracking-[0.12em] text-emerald-700 transition hover:bg-emerald-700 hover:text-white"
+                    >
+                      VIEW ON BASESCAN
+                    </a>
+                  </div>
+                </div>
+              )}
+
               {/* CTA */}
               <button
                 type="button"
                 disabled={
-                  !mounted ||
-                  !isConnected ||
-                  !address ||
-                  wrongNetwork ||
-                  paymentBusy ||
-                  paymentConfirmed ||
-                  paymentAlreadySubmitted
+                  paymentComplete
+                    ? false
+                    : !mounted ||
+                      !isConnected ||
+                      !address ||
+                      wrongNetwork ||
+                      paymentBusy ||
+                      paymentConfirmed ||
+                      paymentAlreadySubmitted
                 }
                 onClick={
-                  createPaymentSession
+                  paymentComplete
+                    ? addDngtToWallet
+                    : createPaymentSession
                 }
-                className="mt-5 w-full bg-[#F5E900] px-6 py-4 text-sm font-black uppercase tracking-[0.06em] text-[#003B73] transition hover:opacity-90 disabled:cursor-not-allowed disabled:bg-[#003B73]/10 disabled:text-[#003B73]/30"
+                className={`mt-5 w-full px-6 py-4 text-sm font-black uppercase tracking-[0.06em] transition hover:opacity-90 ${
+                  paymentComplete
+                    ? "bg-[#F5E900] text-[#003B73]"
+                    : "bg-[#F5E900] text-[#003B73] disabled:cursor-not-allowed disabled:bg-[#003B73]/10 disabled:text-[#003B73]/30"
+                }`}
               >
-                {paymentLoading
-                  ? "PREPARING PAYMENT..."
-                  : walletPaymentPending
-                    ? "CONFIRM IN WALLET..."
-                    : transactionConfirming
-                      ? "CONFIRMING PAYMENT..."
-                      : verifyingPayment
-                        ? "VERIFYING PAYMENT..."
-                        : paymentConfirmed
-                          ? "PAYMENT CONFIRMED"
-                          : paymentAlreadySubmitted
-                            ? "PAYMENT SUBMITTED"
-                            : "CONTINUE TO PAYMENT"}
+                {paymentComplete
+                  ? "ADD $DNGT TO WALLET"
+                  : paymentLoading
+                    ? "PREPARING PAYMENT..."
+                    : walletPaymentPending
+                      ? "CONFIRM IN WALLET..."
+                      : transactionConfirming
+                        ? "CONFIRMING PAYMENT..."
+                        : verifyingPayment
+                          ? "VERIFYING PAYMENT..."
+                          : settlementLoading
+                            ? "SETTLING $DNGT..."
+                            : paymentConfirmed
+                              ? "PAYMENT CONFIRMED"
+                              : paymentAlreadySubmitted
+                              ? "PAYMENT SUBMITTED"
+                              : "CONTINUE TO PAYMENT"}
               </button>
 
               <div className="mt-4 flex items-center justify-between border-t border-[#003B73]/10 pt-3">

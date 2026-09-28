@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "wagmi";
+
 import { createClient } from "@/lib/supabase/client";
 import { dngtChain } from "@/lib/web3/config";
 
@@ -27,20 +28,18 @@ export function useDngtAccess() {
     chainId,
   } = useAccount();
 
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] =
+    useState(true);
 
-  const [user, setUser] = useState<DngtUser | null>(null);
+  const [user, setUser] =
+    useState<DngtUser | null>(null);
 
   /*
    * ------------------------------------------------------------
    * AUTHENTICATION
    * ------------------------------------------------------------
-   *
-   * Keep Supabase as the source of truth for the account.
-   *
-   * A user may exist without being verified.
-   * Wallet access is only considered valid for a verified user.
    */
+
   useEffect(() => {
     let mounted = true;
 
@@ -65,7 +64,7 @@ export function useDngtAccess() {
       setAuthLoading(false);
     }
 
-    loadUser();
+    void loadUser();
 
     const {
       data: { subscription },
@@ -96,12 +95,6 @@ export function useDngtAccess() {
     };
   }, [supabase]);
 
-  /*
-   * ------------------------------------------------------------
-   * AUTH STATE
-   * ------------------------------------------------------------
-   */
-
   const isAuthenticated = !!user;
 
   const isEmailVerified =
@@ -111,16 +104,8 @@ export function useDngtAccess() {
    * ------------------------------------------------------------
    * WALLET STATE
    * ------------------------------------------------------------
-   *
-   * Wallet must be connected on Base Mainnet.
-   *
-   * A wallet being connected by Wagmi does NOT automatically
-   * mean the user is allowed to use it for DNGT.
-   *
-   * DNGT requires:
-   *
-   * verified account + connected Base wallet
    */
+
   const hasWallet =
     isConnected &&
     !!address &&
@@ -132,17 +117,17 @@ export function useDngtAccess() {
    * ------------------------------------------------------------
    *
    * One account = one wallet.
-   *
    * One wallet = one account.
    *
-   * Only persist the wallet when:
+   * Only persist after:
    *
-   * 1. Supabase authentication has loaded
-   * 2. A user exists
+   * 1. Supabase auth has loaded
+   * 2. User exists
    * 3. Email is verified
    * 4. Wallet is connected
-   * 5. Wallet is on Base Mainnet
+   * 5. Wallet is on Base
    */
+
   useEffect(() => {
     if (
       authLoading ||
@@ -166,8 +151,7 @@ export function useDngtAccess() {
           connectedAddress.toLowerCase();
 
         /*
-         * Check whether this wallet already belongs
-         * to another account.
+         * Check whether wallet belongs to another account.
          */
         const {
           data: existingWallet,
@@ -177,23 +161,37 @@ export function useDngtAccess() {
           .select(
             "id, user_id, address, network, is_primary",
           )
-          .ilike("address", normalizedAddress)
+          .ilike(
+            "address",
+            normalizedAddress,
+          )
           .maybeSingle();
 
-        if (cancelled || existingWalletError) {
-          return;
-        }
-
         if (
-          existingWallet &&
-          existingWallet.user_id !== currentUser.id
+          cancelled ||
+          existingWalletError
         ) {
           return;
         }
 
         /*
-         * Check whether this account already has
-         * a wallet.
+         * Never silently claim another user's wallet.
+         */
+        if (
+          existingWallet &&
+          existingWallet.user_id !==
+            currentUser.id
+        ) {
+          console.error(
+            "[DNGT] Connected wallet belongs to another account.",
+          );
+
+          return;
+        }
+
+        /*
+         * Check whether this account already
+         * has a wallet.
          */
         const {
           data: userWallet,
@@ -203,15 +201,21 @@ export function useDngtAccess() {
           .select(
             "id, address, network, is_primary",
           )
-          .eq("user_id", currentUser.id)
+          .eq(
+            "user_id",
+            currentUser.id,
+          )
           .maybeSingle();
 
-        if (cancelled || userWalletError) {
+        if (
+          cancelled ||
+          userWalletError
+        ) {
           return;
         }
 
         /*
-         * Same wallet is already attached.
+         * Same wallet already attached.
          */
         if (userWallet) {
           if (
@@ -222,37 +226,34 @@ export function useDngtAccess() {
           }
 
           /*
-           * Another wallet is already attached
-           * to this account.
-           *
-           * Do not silently replace it.
+           * Never silently replace an existing wallet.
            */
+          console.error(
+            "[DNGT] Account already has a different wallet.",
+          );
+
           return;
         }
 
         if (cancelled) return;
 
-        /*
-         * First wallet for this account.
-         */
         await supabase
           .from("wallets")
           .insert({
             user_id: currentUser.id,
             address: normalizedAddress,
-            network: "base",
+            network: "BASE",
             is_primary: true,
           });
-      } catch {
-        /*
-         * Wallet persistence failure should not crash
-         * the application.
-         */
-        return;
+      } catch (error) {
+        console.error(
+          "[DNGT] Wallet persistence failed:",
+          error,
+        );
       }
     }
 
-    persistWallet();
+    void persistWallet();
 
     return () => {
       cancelled = true;
@@ -271,20 +272,8 @@ export function useDngtAccess() {
    * ------------------------------------------------------------
    * ACCESS STATE
    * ------------------------------------------------------------
-   *
-   * visitor
-   *   No account.
-   *
-   * account
-   *   Account exists, but wallet is not ready.
-   *
-   * wallet
-   *   Wallet exists/connected, but account requirements
-   *   are not satisfied.
-   *
-   * ready
-   *   Verified account + Base wallet connected.
    */
+
   const state: DngtAccessState =
     authLoading
       ? "loading"
@@ -298,21 +287,12 @@ export function useDngtAccess() {
       ? "wallet"
       : "visitor";
 
-  /*
-   * ------------------------------------------------------------
-   * DISPLAY
-   * ------------------------------------------------------------
-   */
-
   const shortAddress = address
-    ? `${address.slice(0, 6)}...${address.slice(-4)}`
+    ? `${address.slice(
+        0,
+        6,
+      )}...${address.slice(-4)}`
     : null;
-
-  /*
-   * ------------------------------------------------------------
-   * RETURN
-   * ------------------------------------------------------------
-   */
 
   return {
     user,
@@ -327,7 +307,8 @@ export function useDngtAccess() {
 
     hasWallet,
 
-    isReady: state === "ready",
+    isReady:
+      state === "ready",
 
     state,
 

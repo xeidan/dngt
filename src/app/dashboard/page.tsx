@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
+import { useReadContract } from "wagmi";
+import { formatUnits } from "viem";
 
 /* ================================================================
    TYPES
@@ -81,6 +83,31 @@ type UserWallet = {
 
 const TOKEN_PRICE = 5.25;
 const TRADING_DATE = "OCTOBER 13";
+
+const DNGT_TOKEN_ADDRESS =
+  "0x888109e603F87a6AC75a0115d54316b3eAe9125d" as `0x${string}`;
+
+const DNGT_TOKEN_ABI = [
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [
+      {
+        name: "account",
+        type: "address",
+      },
+    ],
+    outputs: [
+      {
+        name: "",
+        type: "uint256",
+      },
+    ],
+  },
+] as const;
+
+const BASE_MAINNET_CHAIN_ID = 8453;
 
 /* ================================================================
    HELPERS
@@ -276,13 +303,46 @@ export default function DashboardPage() {
 
   const displayName = profile?.username?.trim() || "DNGT USER";
 
-  const totalTokens = toNumber(balance?.total_tokens);
   const lockedTokens = toNumber(balance?.locked_tokens);
   const unlockedTokens = toNumber(balance?.unlocked_tokens);
 
   const latestPurchase = purchases[0] ?? null;
   const latestApplication = applications[0] ?? null;
   const primaryWallet = wallets[0] ?? null;
+
+  /*
+   * Read the actual DNGT ERC-20 balance directly from Base Mainnet.
+   * The blockchain is authoritative for the wallet balance.
+   * Supabase remains useful for account-level lock/unlock accounting,
+   * but it is not used to display the wallet's actual DNGT balance.
+   */
+  const {
+    data: onChainDngtBalance,
+    isLoading: onChainBalanceLoading,
+    isError: onChainBalanceError,
+  } = useReadContract({
+    address: DNGT_TOKEN_ADDRESS,
+    abi: DNGT_TOKEN_ABI,
+    functionName: "balanceOf",
+    args: primaryWallet?.address
+      ? [primaryWallet.address as `0x${string}`]
+      : undefined,
+    chainId: BASE_MAINNET_CHAIN_ID,
+    query: {
+      enabled: Boolean(primaryWallet?.address),
+      refetchInterval: 15_000,
+    },
+  });
+
+  const onChainTotalTokens =
+    onChainDngtBalance !== undefined
+      ? Number(formatUnits(onChainDngtBalance, 18))
+      : null;
+
+  const totalTokens = onChainTotalTokens ?? 0;
+
+  const balanceReadFailed =
+    onChainBalanceError && onChainTotalTokens === null;
 
   const purchaseAmount = toNumber(latestPurchase?.amount_ngn);
   const purchaseTokens = toNumber(latestPurchase?.token_amount);
@@ -294,11 +354,13 @@ export default function DashboardPage() {
   );
 
   const tokenStatus =
-    unlockedTokens > 0
-      ? "UNLOCKED"
-      : lockedTokens > 0
-        ? "LOCKED"
-        : "NO TOKENS YET";
+    onChainTotalTokens !== null
+      ? onChainTotalTokens > 0
+        ? unlockedTokens > 0
+          ? "UNLOCKED"
+          : "LOCKED"
+        : "NO TOKENS YET"
+      : "BALANCE UNAVAILABLE";
 
   const walletAddress = primaryWallet?.address || "";
 
@@ -397,7 +459,7 @@ export default function DashboardPage() {
 
                     <div className="mt-3 flex min-w-0 items-end gap-2">
                       <h2 className="text-[clamp(2.6rem,12vw,5.5rem)] font-black leading-none tracking-[-0.08em]">
-                        {loading ? "..." : formatNumber(totalTokens)}
+                        {loading || onChainBalanceLoading ? "..." : balanceReadFailed ? "—" : formatNumber(totalTokens)}
                       </h2>
 
                       <span className="mb-1 shrink-0 text-[8px] font-black tracking-[0.12em] text-[#F5E900]">
@@ -408,7 +470,7 @@ export default function DashboardPage() {
 
                   <div className="inline-flex shrink-0 items-center gap-1.5 border border-[#F5E900]/30 bg-[#F5E900]/10 px-2 py-1.5 text-[6px] font-black tracking-[0.1em] sm:gap-2 sm:px-3 sm:py-2 sm:text-[7px] sm:tracking-[0.14em] text-[#F5E900]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#F5E900]" />
-                    {loading ? "LOADING" : tokenStatus}
+                    {loading || onChainBalanceLoading ? "LOADING" : tokenStatus}
                   </div>
                 </div>
 
@@ -431,6 +493,15 @@ export default function DashboardPage() {
                     label="TRADING OPENS"
                     value={TRADING_DATE}
                   />
+                </div>
+
+                <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
+                  <span className="text-[7px] font-black uppercase tracking-[0.14em] text-white/25">
+                    BALANCE SOURCE
+                  </span>
+                  <span className="text-[7px] font-black uppercase tracking-[0.14em] text-[#F5E900]/70">
+                    BASE MAINNET · ON-CHAIN
+                  </span>
                 </div>
               </div>
             </div>
@@ -455,9 +526,13 @@ export default function DashboardPage() {
                   </h3>
 
                   <p className="mt-5 max-w-md text-[10px] leading-5 text-white/50">
-                    {totalTokens > 0
-                      ? "Your $DNGT balance is recorded in your account. Tokens remain non-transferable until October 13."
-                      : "You don't have any $DNGT in your account yet. Start your purchase to receive tokens."}
+                    {onChainBalanceLoading || loading
+                      ? "Reading your $DNGT balance directly from Base..."
+                      : balanceReadFailed
+                        ? "Your on-chain $DNGT balance could not be read right now. Please refresh and try again."
+                        : totalTokens > 0
+                          ? "Your $DNGT balance is read directly from the Base blockchain. Tokens remain non-transferable until October 13."
+                          : "You don't have any $DNGT in this wallet yet. Start your purchase to receive tokens."}
                   </p>
                 </div>
 
@@ -557,7 +632,7 @@ export default function DashboardPage() {
                       {shortenAddress(primaryWallet.address)}
                     </div>
                     <div className="mt-1 text-[8px] font-black uppercase tracking-[0.12em] text-[#071A2F]/30">
-                      {primaryWallet.network} · PRIMARY
+                      {primaryWallet.network} · PRIMARY · DNGT BALANCE ON-CHAIN
                     </div>
                   </div>
                 </div>
