@@ -1,13 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Schoolbell } from "next/font/google";
 
-
-const schoolbell = Schoolbell({
-  weight: "400",
-  subsets: ["latin"],
-});
 
 const CONTRACT_ADDRESS =
   "0x888109e603F87a6AC75a0115d54316b3eAe9125d";
@@ -399,7 +393,7 @@ export default function LaunchPage() {
   }
 
   return (
-    <main className={`${schoolbell.className} min-h-screen overflow-hidden bg-[#A18ED9] text-white`}>
+    <main className="min-h-screen overflow-hidden bg-[#A18ED9] text-white">
 
       {/* ======================================================
           GLOBAL STYLES
