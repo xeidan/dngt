@@ -19,25 +19,8 @@ const UNISWAP_URL =
 
 type Language = "en" | "zh";
 
-interface EthereumProvider {
-  request: (args: {
-    method: string;
-    params?: unknown[];
-  }) => Promise<any>;
 
-  on?: (event: string, handler: (...args: any[]) => void) => void;
 
-  removeListener?: (
-    event: string,
-    handler: (...args: any[]) => void,
-  ) => void;
-}
-
-declare global {
-  interface Window {
-    ethereum?: EthereumProvider;
-  }
-}
 
 const text = {
   en: {
@@ -76,7 +59,7 @@ const text = {
     capacity: "CAPACITY",
     capacityValue: "650K BPD",
 
-    tokenomics: "TOKENOMICS",
+
     supply: "TOTAL SUPPLY",
     supplyValue: "4.1B",
 
@@ -92,7 +75,7 @@ const text = {
     chain: "CHAIN",
     chainValue: "SOLANA",
     launch: "LAUNCH",
-    launchValue: "DVDAAD",
+    launchValue: "UNUSWAP",
     allocation: "LIQUIDITY",
     allocationValue: "DEX",
 
@@ -100,7 +83,7 @@ const text = {
     machineTitle: "THE INTERNET MADE THIS.",
     machineButton: "GENERATE",
 
-    roadmap: "ROADMAP",
+ 
 
     phase1: "01",
     phase1Title: "LAUNCH",
@@ -166,7 +149,6 @@ const text = {
     capacity: "产能",
     capacityValue: "65 万桶/日",
 
-    tokenomics: "代币经济",
     supply: "总供应量",
     supplyValue: "41 亿",
 
@@ -179,11 +161,18 @@ const text = {
     meme: "MEME",
     memeValue: "100%",
 
+    token: "代币",
+    chain: "链",
+    chainValue: "BASE",
+    launch: "交易",
+    launchValue: "UNISWAP",
+    allocation: "流动性",
+    allocationValue: "DEX",
+
     machine: "DNGT MACHINE",
     machineTitle: "互联网创造了这个。",
     machineButton: "生成",
 
-    roadmap: "路线图",
 
     phase1: "01",
     phase1Title: "上线",
@@ -459,10 +448,7 @@ export default function LaunchPage() {
           animation: marquee 25s linear infinite;
         }
 
-        .dngt-display {
-          font-family: var(--font-titan);
-          letter-spacing: -0.055em;
-        }
+
       `}</style>
 
       {/* ======================================================
