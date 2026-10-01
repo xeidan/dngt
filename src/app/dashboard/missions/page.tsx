@@ -20,12 +20,14 @@ type Mission = {
   verification_type: string;
   requirements: Record<string, unknown>;
   repeatable: boolean;
+  repeat_period: string | null;
   starts_at: string | null;
   ends_at: string | null;
 };
 
 type Completion = {
   mission_id: string;
+  period_key: string | null;
   status:
     | "PENDING"
     | "COMPLETED"
@@ -231,6 +233,7 @@ export default function MissionsPage() {
                 verification_type,
                 requirements,
                 repeatable,
+                repeat_period,
                 starts_at,
                 ends_at
               `,
@@ -254,6 +257,7 @@ export default function MissionsPage() {
             .select(
               `
                 mission_id,
+                period_key,
                 status,
                 completed_at
               `,
@@ -398,12 +402,45 @@ export default function MissionsPage() {
    */
 
   function getCompletion(
-    missionId: string,
+    mission: Mission,
   ) {
-    return completions.find(
+    const items = completions.filter(
+      (item) => item.mission_id === mission.id,
+    );
+
+    if (!mission.repeatable) {
+      return items.find(
+        (item) => item.status === "COMPLETED",
+      );
+    }
+
+    let period: string | null = null;
+
+    if (mission.repeat_period === "DAILY") {
+      period = new Date().toISOString().slice(0, 10);
+    } else if (mission.repeat_period === "WEEKLY") {
+      const now = new Date();
+      const day = now.getUTCDay() || 7;
+      const thursday = new Date(
+        Date.UTC(
+          now.getUTCFullYear(),
+          now.getUTCMonth(),
+          now.getUTCDate() + 4 - day,
+        ),
+      );
+      const yearStart = new Date(
+        Date.UTC(thursday.getUTCFullYear(), 0, 1),
+      );
+      const week = Math.ceil(
+        (((thursday.getTime() - yearStart.getTime()) / 86400000) + 1) / 7,
+      );
+      period = `${thursday.getUTCFullYear()}-${String(week).padStart(2, "0")}`;
+    }
+
+    return items.find(
       (item) =>
-        item.mission_id ===
-        missionId,
+        item.status === "COMPLETED" &&
+        item.period_key === period,
     );
   }
 
@@ -423,9 +460,37 @@ export default function MissionsPage() {
    * ----------------------------------------------------
    */
 
+  function canAttemptMission(
+    mission: Mission,
+    missionProgress: MissionProgress | undefined,
+  ) {
+    if (mission.verification_type === "COMMUNITY" ||
+        mission.verification_type === "SOCIAL" ||
+        mission.verification_type === "ADMIN") {
+      return false;
+    }
+
+    if (!missionProgress) {
+      return false;
+    }
+
+    return missionProgress.current_value >= missionProgress.target_value;
+  }
+
   async function completeMission(
     missionCode: string,
   ) {
+    const mission = missions.find(
+      (item) => item.code === missionCode,
+    );
+    const missionProgress = mission
+      ? getProgress(mission.code)
+      : undefined;
+
+    if (!mission || !canAttemptMission(mission, missionProgress)) {
+      return;
+    }
+
     setCompleting(missionCode);
     setMessage(null);
 
@@ -553,9 +618,7 @@ export default function MissionsPage() {
   const completedCount =
     missions.filter(
       (mission) =>
-        getCompletion(
-          mission.id,
-        )?.status ===
+        getCompletion(mission)?.status ===
         "COMPLETED",
     ).length;
 
@@ -716,9 +779,7 @@ export default function MissionsPage() {
               index,
             ) => {
               const completion =
-                getCompletion(
-                  mission.id,
-                );
+                getCompletion(mission);
 
               const missionProgress =
                 getProgress(
@@ -754,6 +815,16 @@ export default function MissionsPage() {
                     0,
                 ),
               );
+
+              const canAttempt = canAttemptMission(
+                mission,
+                missionProgress,
+              );
+
+              const manualVerification =
+                mission.verification_type === "COMMUNITY" ||
+                mission.verification_type === "SOCIAL" ||
+                mission.verification_type === "ADMIN";
 
               return (
                 <article
@@ -941,6 +1012,18 @@ export default function MissionsPage() {
                         <div className="text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
                           VERIFICATION
                           PENDING
+                        </div>
+                      ) : manualVerification ? (
+                        <div className="text-right text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                          MANUAL
+                          <br />
+                          VERIFICATION
+                        </div>
+                      ) : !canAttempt ? (
+                        <div className="text-right text-[8px] font-black tracking-[0.12em] text-[#003B73]/35">
+                          REQUIREMENTS
+                          <br />
+                          NOT MET
                         </div>
                       ) : (
                         <button
